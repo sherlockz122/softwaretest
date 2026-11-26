@@ -5,9 +5,11 @@
 """
 
 import json
+import socket
 import time
 import urllib.error
 import urllib.request
+from urllib.parse import urlparse
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -99,6 +101,20 @@ def _parse(content):
     }
 
 
+def _reachable(url, timeout=0.4):
+    """本地服务没有 key 可查，用一次快速 TCP 连接判断它在不在。"""
+    try:
+        parsed = urlparse(url)
+        host = parsed.hostname
+        port = parsed.port or (443 if parsed.scheme == "https" else 80)
+        if not host:
+            return False
+        with socket.create_connection((host, port), timeout=timeout):
+            return True
+    except OSError:
+        return False
+
+
 def providers(settings):
     """可选的大模型入口；没配好的条目也会列出来，只是标记成未配置。"""
     deepseek_key = settings.llm_api_key.get_secret_value() if settings.llm_api_key else ""
@@ -119,7 +135,9 @@ def providers(settings):
             "id": "ollama",
             "label": "本地 Ollama",
             "model": settings.ollama_model,
-            "configured": bool(settings.ollama_base_url),
+            # 没装或没启动时直接标成不可用，避免演示时点了才发现连不上。
+            "configured": bool(settings.ollama_base_url)
+            and _reachable(settings.ollama_base_url),
             "needs_key": False,
         },
         {
