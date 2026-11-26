@@ -20,8 +20,6 @@ const data = useLatest((id, signal) =>
 );
 const error = ref(null);
 const downloading = ref(false);
-const publishing = ref(false);
-const canPublish = computed(() => client.state.user?.role === "Admin");
 watch(
   () => route.params.id,
   (id) => data.load(id),
@@ -50,7 +48,7 @@ const summaries = computed(() => {
       value.metrics.train_threshold,
     ]);
   rows.push(["测试区（最终评价）", value.metrics.test]);
-  rows.push(["对照：哪类多就全猜哪类（测试区）", value.baseline.metrics]);
+  rows.push(["对照：只猜「正常」（测试区）", value.baseline.metrics]);
   return rows;
 });
 const modelNames = { lr: "逻辑回归", rf: "随机森林" };
@@ -60,22 +58,6 @@ const artifactNames = {
   "model.skops": "模型文件（model.skops）",
 };
 const number = (value) => (value == null ? "—" : Number(value).toFixed(4));
-async function publish() {
-  if (publishing.value) return;
-  publishing.value = true;
-  error.value = null;
-  try {
-    await client.request(
-      `/model-runs/${encodeURIComponent(route.params.id)}/publish`,
-      { method: "POST" },
-    );
-    await data.load(route.params.id);
-  } catch (failure) {
-    error.value = failure;
-  } finally {
-    publishing.value = false;
-  }
-}
 async function download(kind) {
   downloading.value = true;
   error.value = null;
@@ -118,27 +100,8 @@ async function download(kind) {
         随机种子 {{ data.data.value.seed }} ·
         {{ labels[data.data.value.status] || data.data.value.status }}
       </p>
-      <div class="actions">
-        <RouterLink :to="`/datasets/${data.data.value.dataset_id}`"
-          >查看用的数据集</RouterLink
-        ><RouterLink :to="`/tasks/${data.data.value.task_id}`"
-          >查看训练任务，可取消或重试</RouterLink
-        >
-      </div>
-      <p>
-        这是事后训练出来的研究模型：没有在真实历史时间点验证过，没有区分缺陷类型的把握，也不能直接发布用来预警。
-      </p>
-      <h2 v-if="data.data.value.registered">模型已生成</h2>
-      <p v-else>
+      <p v-if="!data.data.value.registered">
         还没有可用的模型。失败的或取消的任务，可以到任务页看原因、重试。
-      </p>
-      <div v-if="canPublish && data.data.value.registered" class="actions">
-        <button :disabled="publishing" @click="publish">
-          {{ publishing ? "正在发布…" : "发布为候选产品" }}
-        </button>
-      </div>
-      <p v-if="canPublish">
-        只有管理员能发布，用于把研究模型标记为候选产品；发布失败的原因会显示在上方。
       </p>
       <template v-if="report">
         <p class="task-id">
@@ -187,6 +150,8 @@ async function download(kind) {
             }}。换了指标或形式，就要重新训练，不能拿旧模型套。
           </p>
         </div>
+        <details class="metrics-panel">
+          <summary>看评估指标</summary>
         <div
           class="table-scroll"
           role="region"
@@ -222,11 +187,15 @@ async function download(kind) {
             </tbody>
           </table>
         </div>
+        </details>
         <details>
           <summary>这些指标是什么意思？</summary>
           <ul>
             <li v-for="text in metrics" :key="text">{{ text }}</li>
             <li v-for="text in effortMetrics" :key="text">{{ text }}</li>
+            <li>
+              对照（只猜「正常」）：完全不预测，永远回答「不会引入缺陷」。它代表"什么都没学会"的水平，模型至少要明显好过它才算有用。
+            </li>
           </ul>
         </details>
         <p>

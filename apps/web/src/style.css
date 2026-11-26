@@ -508,3 +508,30 @@ footer {
 .feature-groups .muted {
   color: #7b8c98;
 }
+.predict-commits .task-id {
+  white-space: nowrap;
+}
+.predict-compare table {
+  table-layout: auto;
+}
+.feature-distribution {
+  margin: 12px 0;
+}
+.feature-distribution summary {
+  cursor: pointer;
+  color: #126a70;
+  margin-bottom: 8px;
+}
+.observation-picks {
+  margin: 12px 0;
+  padding: 10px 14px;
+  border: 1px solid #dce6ed;
+  border-radius: 12px;
+}
+.metrics-panel {
+  margin: 12px 0;
+}
+.metrics-panel summary {
+  cursor: pointer;
+  color: #126a70;
+}

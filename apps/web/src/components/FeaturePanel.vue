@@ -343,7 +343,9 @@ async function start() {
       <p v-if="!quality">
         这一轮还没算完，暂时不发布总体统计。已经算好的部分可以看，但不代表完整结果。
       </p>
-      <div v-else data-testid="feature-quality" class="feature-table-wrap">
+      <details v-else class="feature-distribution">
+        <summary>看指标分布（可选：分位数、缺失原因）</summary>
+        <div data-testid="feature-quality" class="feature-table-wrap">
         <p class="hint">
           表里的 25 / 50 / 75
           分位，是把数值从小到大排后这些位置上的值，用来大致看出分布；中位数就是
@@ -421,6 +423,8 @@ async function start() {
           取消筛选
         </button>
       </p>
+      </details>
+      <h3>每个提交的指标</h3>
       <ul class="task-list">
         <li
           v-for="item in results.data.value?.items"

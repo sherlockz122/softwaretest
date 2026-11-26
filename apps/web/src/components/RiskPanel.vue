@@ -88,6 +88,9 @@ const percent = (value) => `${(value * 100).toFixed(1)}%`;
     {{ data.threshold === null ? "未登记" : percent(data.threshold)
     }}（概率超过它就算「可能引入缺陷」）。
   </p>
+  <p v-if="data && data.truncated" class="hint">
+    这次运行的概率文件较大，列表只包含前 {{ total }} 条，排序也只覆盖这部分。
+  </p>
   <div class="actions">
     <button :disabled="page <= 1 || items.loading.value" @click="page -= 1">
       上一页

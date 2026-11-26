@@ -368,12 +368,12 @@ async function review(row, status) {
             <p v-if="row.disposition === 'excluded'" class="hint">
               这类提交按规则排除，通常不需要复核。规则判断错了才需要改。
             </p>
-            <details :open="row.disposition !== 'excluded'">
+            <details>
               <summary>
                 {{
                   row.disposition === "excluded"
                     ? "这条判断不对？手动纠正"
-                    : "人工复核"
+                    : "要复核？展开填写理由"
                 }}
               </summary>
               <label :for="'fix-note-' + row.id">复核理由</label>

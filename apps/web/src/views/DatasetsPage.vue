@@ -111,6 +111,30 @@ watch(observationRepo, (id) => {
     szzRuns.load({ id });
   }
 });
+// 选中仓库后替用户选好默认值：优先全历史的特征轮次、最近一次追溯结果，
+// 省掉演示时来回挑下拉的步骤。
+watch(featureRuns.data, (data) => {
+  if (observationFeature.value || !data?.items?.length) return;
+  // 建数据集只认 kamei14-dg-v1 且全历史的那一轮；没有就退回全历史、再退回第一条。
+  const usable = data.items.filter(
+    (run) =>
+      run.feature_version === "kamei14-dg-v1" && run.history_coverage === "full",
+  );
+  const full = data.items.find((run) => run.history_coverage === "full");
+  observationFeature.value = (usable[0] || full || data.items[0]).root_task_id;
+});
+watch(szzRuns.data, (data) => {
+  if (observationSzz.value.length || !data?.items?.length) return;
+  observationSzz.value = [data.items[0].root_task_id];
+});
+const szzItems = computed(() => szzRuns.data.value?.items || []);
+// 界面上只选一次；后端仍然收一个列表，保持契约不变。
+const szzPick = computed({
+  get: () => observationSzz.value[0] || "",
+  set: (value) => {
+    observationSzz.value = value ? [value] : [];
+  },
+});
 const observationReady = computed(() => {
   if (sourceKind.value !== "repository") return true;
   return Boolean(
@@ -308,25 +332,37 @@ async function submitImport() {
             >
               {{ run.feature_version }} · {{ run.processed }} 提交 ·
               {{ run.history_coverage === "full" ? "全历史" : "近期窗口" }}
+              {{
+                run.feature_version === "kamei14-dg-v1"
+                  ? "· 可建数据集"
+                  : "· 只用于在线预测"
+              }}
             </option>
           </select></label
         >
-        <p class="hint">
-          缺陷追溯观察：可多选多次 SZZ
-          轮次（每次观察时间不同，标签成熟度随之推进）。全历史覆盖是数据集成立的前提；数据不足时构建会明确拒绝。
+        <div v-if="szzItems.length">
+          <label
+            >用哪一次缺陷追溯结果<select
+              v-model="szzPick"
+              :disabled="creating || !observationRepo"
+            >
+              <option
+                v-for="(run, index) in szzItems"
+                :key="run.root_task_id"
+                :value="run.root_task_id"
+              >
+                第 {{ index + 1 }} 次 · 截止
+                {{ (run.as_of || "启动时").slice(0, 10) }}
+              </option>
+            </select></label
+          >
+          <p class="hint">
+            数据集里的「有缺陷 / 正常」由这次追溯决定；标签按它的观察截止时间判断是否成熟。
+          </p>
+        </div>
+        <p v-else-if="observationRepo" class="hint">
+          这个仓库还没做过缺陷追溯，要先去仓库详情完成第三步。
         </p>
-        <label
-          v-for="run in szzRuns.data.value?.items || []"
-          :key="run.root_task_id"
-          class="check-row"
-          ><input
-            type="checkbox"
-            :value="run.root_task_id"
-            v-model="observationSzz"
-            :disabled="creating || !observationRepo"
-          />SZZ 轮次 {{ run.root_task_id.slice(0, 8) }}（观察截止
-          {{ (run.as_of || "启动时").slice(0, 10) }}）</label
-        >
       </template>
       <label
         >用哪份公开数据<select

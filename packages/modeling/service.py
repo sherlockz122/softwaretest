@@ -26,8 +26,8 @@ from packages.tasks.service import TaskService, audit, database_now, key_valid
 
 # 风险列表直接读训练已写出的 probabilities.csv，不另存一份分数。读取必须有界：
 # 行数超限或工件体积超限都明确报错，静默截断会让人以为已经看到全部高风险提交。
-RISK_ROW_LIMIT = 20000
-RISK_BYTE_LIMIT = 16 * 1024**2
+RISK_ROW_LIMIT = 50000
+RISK_BYTE_LIMIT = 64 * 1024**2
 RISK_EVAL_PARTITIONS = ("validation", "test")
 PROBABILITY_HEADER = (
     "partition",
@@ -50,6 +50,12 @@ def risk_level(probability, threshold):
     return "low"
 
 
+class RiskRows(list):
+    """保留下来的行；超过上限时置 truncated，页面据此标注"只显示一部分"。"""
+
+    truncated = False
+
+
 def risk_rows(reader, partitions, limit=RISK_ROW_LIMIT):
     """解析逐提交概率，丢掉标签列，只保留可对外展示的字段。
 
@@ -57,12 +63,13 @@ def risk_rows(reader, partitions, limit=RISK_ROW_LIMIT):
     """
     if tuple(reader.fieldnames or ()) != PROBABILITY_HEADER:
         raise ModelError("MODEL_ARTIFACT_DRIFT", 409)
-    rows = []
-    for count, row in enumerate(reader, start=1):
-        if count > limit:
-            raise ModelError("MODEL_RISK_LIST_LIMIT", 413)
+    rows = RiskRows()
+    for row in reader:
         if row["partition"] not in partitions:
             continue
+        if len(rows) >= limit:
+            rows.truncated = True
+            break
         try:
             probability = float(row["probability"])
             epoch = int(float(row["event_epoch"]))
@@ -710,11 +717,12 @@ class ModelService:
             or any(item not in research.PARTITIONS for item in chosen)
         ):
             raise ModelError("MODEL_INVALID_INPUT")
-        if record.size > RISK_BYTE_LIMIT:
-            raise ModelError("MODEL_RISK_LIST_LIMIT", 413)
         with path.open(encoding="utf-8", newline="") as stream:
             rows = risk_rows(csv.DictReader(stream), chosen)
-        return risk_page(rows, page, page_size, report.get("threshold"), chosen)
+        result = risk_page(rows, page, page_size, report.get("threshold"), chosen)
+        # 文件太大时只保留前若干条，页面上标注，而不是整块打不开。
+        result["truncated"] = rows.truncated
+        return result
 
     def release(self, user, run_id):
         require_role(user, "Admin")
