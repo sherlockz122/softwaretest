@@ -24,7 +24,8 @@ const messages = {
   PRED_REF_UNRESOLVABLE: "候选引用无法解析，请检查分支或标签名称。",
   PRED_INVALID_INPUT: "候选改动不符合评审口径，请检查引用与改动内容。",
   PRED_INPUT_LIMIT: "改动超过输入上限，请缩小范围后重试。",
-  PRED_FEATURE_UNAVAILABLE: "模型特征无法重算，请检查历史覆盖范围。",
+  PRED_FEATURE_UNAVAILABLE:
+    "这条提交算不出完整的模型特征：它的历史里有合并或没解析完整的提交，换一条提交试试。",
   PRED_NOT_FOUND: "预测结果不存在，请刷新后重试。",
   PRED_STATE_CONFLICT: "预测任务状态或记录发生变化，请刷新后重试。",
   PRED_VERSION_CONFLICT: "预测口径已升级，请重新提交评审。",

@@ -20,6 +20,7 @@ class CandidateBody(BaseModel):
     base_ref: str = Field(min_length=1, max_length=255)
     candidate_ref: str | None = Field(default=None, max_length=255)
     candidate_diff: str | None = Field(default=None, max_length=DIFF_MAX)
+    allow_approximate: bool = True
 
     @model_validator(mode="after")
     def exactly_one_candidate(self):

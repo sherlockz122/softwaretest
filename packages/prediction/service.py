@@ -264,12 +264,32 @@ class PredictionService:
         feature_run = (
             db.get(FeatureRun, repo.feature_root_task_id) if repo.feature_root_task_id else None
         )
-        if (
-            not feature_run
-            or feature_run.purpose != "historical"
-            or feature_run.feature_version != FEATURE_VERSION
-            or feature_run.quality_json is None
-        ):
+
+        def usable(run):
+            return (
+                run is not None
+                and run.purpose == "historical"
+                and run.feature_version == FEATURE_VERSION
+                and run.quality_json is not None
+                and run.history_coverage == "full"
+            )
+
+        # 仓库最新一轮特征可能不是预测要的口径（比如后来按新版规则重算过）。
+        # 退回最近一轮符合口径的轮次，而不是直接判定不可用。
+        if not usable(feature_run):
+            feature_run = db.scalar(
+                select(FeatureRun)
+                .where(
+                    FeatureRun.repository_id == repo.id,
+                    FeatureRun.purpose == "historical",
+                    FeatureRun.feature_version == FEATURE_VERSION,
+                    FeatureRun.history_coverage == "full",
+                    FeatureRun.quality_json.is_not(None),
+                )
+                .order_by(FeatureRun.created_at.desc())
+                .limit(1)
+            )
+        if not usable(feature_run):
             raise PredictionError(
                 "PRED_HISTORY_UNAVAILABLE", reason="仓库尚无完整的历史特征轮次，无法装配候选特征"
             )
@@ -474,20 +494,52 @@ class PredictionService:
             factors.append(entries)
         return method, factors
 
-    def _result(self, bundle, values, reasons, candidate):
+    def _result(self, bundle, values, reasons, candidate, allow_approximate=True):
         missing = []
         for column in MODEL_COLUMNS:
             product = COLUMN_FEATURES[column]
             if values[product] is None:
                 missing.append(f"{product}（{reasons.get(product, 'unknown')}）")
-        if missing:
+        if missing and not allow_approximate:
             raise PredictionError(
                 "PRED_FEATURE_UNAVAILABLE", reason="模型特征列无法重算：" + "、".join(missing)
             )
-        row = [float(values[COLUMN_FEATURES[column]]) for column in MODEL_COLUMNS]
+        # 允许近似时，缺的特征用训练集平均值补齐（标准化后正好是 0），
+        # 结果里会标出补了哪几项，避免把近似值当成完整判断。
+        imputed = [
+            column
+            for column in MODEL_COLUMNS
+            if values[COLUMN_FEATURES[column]] is None
+        ]
+        # 训练时按 forms 处理过输入（逻辑回归默认标准化），预测必须用同一套规则，
+        # 否则喂给模型的是原始量纲，概率和影响因素都会算错。
+        import math
+
+        forms = bundle.get("forms") or {}
+        stats = bundle.get("standardization") or {}
+        row = []
+        for column in MODEL_COLUMNS:
+            raw_value = values[COLUMN_FEATURES[column]]
+            if raw_value is None:
+                # 近似模式：用训练集平均值补齐，标准化后就是 0。
+                row.append(0.0)
+                continue
+            value = float(raw_value)
+            form = forms.get(column, "raw")
+            if form == "standardize":
+                stat = stats.get(column)
+                if not stat:
+                    raise PredictionError(
+                        "PRED_FEATURE_UNAVAILABLE",
+                        reason=f"模型缺少 {column} 的标准化统计，无法重算",
+                    )
+                value = (value - float(stat["mean"])) / (float(stat["scale"]) or 1.0)
+            elif form == "log1p":
+                value = math.log1p(max(value, 0.0))
+            row.append(value)
         probability, method, factors = self._predict(bundle, row, explain=True)
         threshold = bundle["threshold"]
-        effort = int(values["LA"] + values["LD"])
+        effort = int((values.get("LA") or 0) + (values.get("LD") or 0))
         return {
             "candidate_sha": candidate.sha,
             "event_time": candidate.event_time,
@@ -499,7 +551,12 @@ class PredictionService:
             "oversized": effort > OVERSIZED_EFFORT,
             "features": {column: round(row[i], 6) for i, column in enumerate(MODEL_COLUMNS)},
             "reasons": dict(reasons),
-            "explanation": {"method": method, "factors": factors},
+            "explanation": {
+                "method": method,
+                "factors": factors,
+                "approximate": bool(imputed),
+                "imputed": imputed,
+            },
             "input_json": encode_input(candidate),
         }
 
@@ -523,6 +580,7 @@ class PredictionService:
                 if canonical_diff is not None
                 else None
             ),
+            "allow_approximate": bool(request.get("allow_approximate", True)),
         }
         scope = user.id + ":prediction.candidate"
         with Session(self.engine) as db, db.begin():
@@ -585,7 +643,13 @@ class PredictionService:
             budget()
             values, reasons = self._candidate_vector(history, candidate, repo_id, budget)
             budget()
-            result = self._result(bundle, values, reasons, candidate)
+            result = self._result(
+                bundle,
+                values,
+                reasons,
+                candidate,
+                allow_approximate=request.get("allow_approximate", True),
+            )
             result["base_sha"] = base_sha
             budget()
             return result
@@ -815,6 +879,8 @@ class PredictionService:
             "threshold": float(row.threshold),
             "feature_version": point.feature_version,
             "top_factors": row.explanation_json["factors"][:5],
+            "approximate": bool(row.explanation_json.get("approximate")),
+            "imputed": row.explanation_json.get("imputed") or [],
             "limitations": [DISCLAIMER],
         }
 
@@ -1053,7 +1119,9 @@ class PredictionService:
             candidate = self._candidate(reader, request, base_sha, history, source.actor_id)
             self._candidate_sha = candidate.sha
             values, reasons = self._candidate_vector(history, candidate, source.repository_id, tick)
-            result = self._result(bundle, values, reasons, candidate)
+            result = self._result(
+                bundle, values, reasons, candidate, allow_approximate=True
+            )
             self.prepared_results = {candidate.sha: result}
             return [candidate.sha]
         window = timedelta(days=payload["window_days"])

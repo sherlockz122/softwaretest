@@ -40,6 +40,15 @@ const provider = ref("deepseek");
 const readyModels = computed(() =>
   (models.data.value?.items || []).filter((row) => row.registered),
 );
+const imputedSummary = computed(() => {
+  const names = new Set();
+  for (const row of localResults.value) {
+    for (const column of row.imputed || []) {
+      names.add(featureLabels[column] || column);
+    }
+  }
+  return [...names].join("、");
+});
 const providerList = computed(() => llmProviders.data.value?.items || []);
 const activeProvider = computed(
   () => providerList.value.find((item) => item.id === provider.value) || null,
@@ -61,15 +70,40 @@ watch(repositoryId, (id) => {
 });
 
 const levels = { high: "高", medium: "中", low: "低" };
+const percent = (value) =>
+  value == null ? "—" : (value * 100).toFixed(1) + "%";
+const providerLabel = computed(() => {
+  const item = activeProvider.value;
+  return item ? `${item.label} · ${item.model}` : provider.value;
+});
 const verdicts = {
   likely_defect: "可能引入缺陷",
   likely_clean: "大概率没问题",
   uncertain: "拿不准",
 };
 
-function factorText(factor) {
-  const arrow = factor.direction === "increase" ? "↑" : "↓";
-  return `${factor.feature}${arrow}`;
+// 模型解释给的是特征代号（la/age/ns…），换成中文，并按影响大小逐条列出方向。
+const featureLabels = {
+  la: "新增行数",
+  ld: "删除行数",
+  nf: "改动文件数",
+  nd: "改动目录数",
+  ns: "改动子系统数",
+  ent: "分散程度",
+  ndev: "改过文件的人数",
+  age: "文件距上次改动",
+  nuc: "文件被改过次数",
+  aexp: "作者此前提交数",
+  arexp: "作者近期活跃度",
+  asexp: "子系统内提交数",
+};
+
+function factorLines(factors) {
+  return (factors || []).map((factor, index) => {
+    const name = featureLabels[factor.feature] || factor.feature;
+    const effect = factor.direction === "increase" ? "拉高风险" : "拉低风险";
+    return `${index + 1}. ${name}（${effect}）`;
+  });
 }
 
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -80,6 +114,7 @@ async function predictOne(model) {
     model_run_id: model.id,
     base_ref: `${sha.value}^`,
     candidate_ref: sha.value,
+    allow_approximate: true,
   };
   // 超过同步窗口的预测会转成后台任务；用同一个幂等键重发，任务完成后就能拿回结果。
   const key = crypto.randomUUID();
@@ -101,7 +136,9 @@ async function predictOne(model) {
           status: "ok",
           probability: response.probability,
           level: response.risk_level,
-          factors: (response.top_factors || []).slice(0, 3).map(factorText),
+          factors: factorLines((response.top_factors || []).slice(0, 3)),
+          approximate: Boolean(response.approximate),
+          imputed: response.imputed || [],
           threshold: response.threshold,
         };
       }
@@ -242,40 +279,6 @@ function toggleModel(id) {
       </p>
     </div>
 
-    <div v-if="localResults.length">
-      <h2>本地模型结果</h2>
-      <table>
-        <thead>
-          <tr>
-            <th>模型</th>
-            <th>概率</th>
-            <th>风险等级</th>
-            <th>主要因素</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="row in localResults" :key="row.id">
-            <td>{{ row.plugin.toUpperCase() }} · {{ shortId(row.id) }}</td>
-            <td v-if="row.status === 'ok'">
-              {{ row.probability == null ? "—" : (row.probability * 100).toFixed(1) + "%" }}
-            </td>
-            <td v-else colspan="3">
-              {{
-                row.status === "queued"
-                  ? "模型判断较慢，已转后台任务 " + shortId(row.task)
-                  : `没能预测：${row.message}`
-              }}
-            </td>
-            <td v-if="row.status === 'ok'">{{ levels[row.level] || row.level }}</td>
-            <td v-if="row.status === 'ok'">{{ row.factors.join(" ") || "—" }}</td>
-          </tr>
-        </tbody>
-      </table>
-      <p class="hint">
-        概率超过判定门槛就算「可能引入缺陷」。这只是研究模型的判断，用来安排审查顺序，不是结论。
-      </p>
-    </div>
-
     <div v-if="sha" class="predict-llm">
       <h2>大模型判断</h2>
       <p class="hint">
@@ -303,23 +306,63 @@ function toggleModel(id) {
         {{ llmBusy ? "正在询问…" : "让大模型判断一次" }}
       </button>
       <RequestError :error="llmError" />
-      <div v-if="llm">
-        <p>
-          <strong>{{ verdicts[llm.verdict] || llm.verdict }}</strong>
-          <span v-if="llm.risk != null">
-            · 风险分 {{ (llm.risk * 100).toFixed(0) }}%
-          </span>
-          <span class="hint">
-            · {{ llm.model }} · 用时 {{ llm.elapsed_ms }}ms · 看了
-            {{ llm.files_sent }} 个文件
-          </span>
-        </p>
-        <p v-if="llm.reason">{{ llm.reason }}</p>
-      </div>
+      <p v-if="llm" class="hint">
+        结果已加到下面的对比表：{{ llm.model }} · 用时 {{ llm.elapsed_ms }}ms ·
+        看了 {{ llm.files_sent }} 个文件
+      </p>
+    </div>
+
+    <div v-if="localResults.length || llm" class="predict-compare">
+      <h2>预测对比</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>来源</th>
+            <th>概率 / 风险分</th>
+            <th>结论</th>
+            <th>主要影响因素</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="row in localResults" :key="row.id">
+            <td>本地模型 {{ row.plugin.toUpperCase() }} · {{ shortId(row.id) }}</td>
+            <template v-if="row.status === 'ok'">
+              <td>{{ percent(row.probability) }}</td>
+              <td>
+                {{ levels[row.level] || row.level
+                }}<span v-if="row.approximate" class="approx">（近似）</span>
+              </td>
+              <td>
+                <div v-for="(line, index) in row.factors" :key="index">
+                  {{ line }}
+                </div>
+                <div v-if="!row.factors.length">—</div>
+              </td>
+            </template>
+            <td v-else colspan="3">{{ row.message }}</td>
+          </tr>
+          <tr v-if="llm" class="llm-row">
+            <td>大模型 {{ providerLabel }}</td>
+            <td>{{ percent(llm.risk) }}</td>
+            <td>{{ verdicts[llm.verdict] || llm.verdict }}</td>
+            <td>{{ llm.reason || "—" }}</td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="hint">
+        本地模型的概率看 12 项统计特征，判定门槛以上算「可能引入缺陷」；大模型只看提交说明和改动概况，给的是风险分。两种判断都只用来安排审查顺序，不是结论。
+      </p>
+      <p v-if="imputedSummary" class="hint">
+        标「近似」的结果里有特征算不出来，已用训练集平均值补齐：{{ imputedSummary }}。
+      </p>
     </div>
   </section>
 </template>
 <style scoped>
+.approx {
+  color: #7b8c98;
+  font-size: 13px;
+}
 .predict-commits {
   max-height: 320px;
   overflow-y: auto;
