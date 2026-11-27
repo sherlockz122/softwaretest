@@ -1,0 +1,2548 @@
+{
+  "info": {
+    "name": "DefectGuard 接口测试集合",
+    "description": "由 scripts/export_postman.py 从运行中的应用与 docs/04 接口清单导出。先运行「认证」文件夹里的登录请求获取 access_token 并写入集合变量 token，其余请求用 Bearer 发送；带会话刷新的请求还需要浏览器 cookie 与 CSRF 头。",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:18000"
+    },
+    {
+      "key": "token",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "model-pool",
+      "item": [
+        {
+          "name": "GET /api/v1/model-pool",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"状态码为 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test(\"响应可解析\", () => { const text = pm.response.text(); if (text.trim()) { pm.expect(() => JSON.parse(text)).to.not.throw(); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/model-pool?page=1&page_size=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "model-pool"
+              ],
+              "variable": [],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "page_size",
+                  "value": "1",
+                  "description": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Pool Listing\n来源：docs/04-API与数据库规格.md 正文，或 contracts/bootstrap-openapi.json 的 GET /api/v1/model-pool"
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /api/v1/model-pool/{entry_id}",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"状态码为 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test(\"响应可解析\", () => { const text = pm.response.text(); if (text.trim()) { pm.expect(() => JSON.parse(text)).to.not.throw(); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/model-pool/:entry_id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "model-pool",
+                ":entry_id"
+              ],
+              "variable": [
+                {
+                  "key": "entry_id",
+                  "value": "<uuid>",
+                  "description": "路径参数 entry_id"
+                }
+              ],
+              "query": []
+            },
+            "description": "Pool Remove\n来源：docs/04-API与数据库规格.md 正文，或 contracts/bootstrap-openapi.json 的 DELETE /api/v1/model-pool/{entry_id}"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "prediction-tasks",
+      "item": [
+        {
+          "name": "A25 POST /api/v1/prediction-tasks",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"状态码为 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test(\"响应可解析\", () => { const text = pm.response.text(); if (text.trim()) { pm.expect(() => JSON.parse(text)).to.not.throw(); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/prediction-tasks",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "prediction-tasks"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "A25：创建批量预测\n权限：Member 及以上\n来源：docs/04-API与数据库规格.md 的 A25 行"
+          },
+          "response": []
+        },
+        {
+          "name": "A26 GET /api/v1/prediction-tasks/{task_id}/results",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"状态码为 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test(\"响应可解析\", () => { const text = pm.response.text(); if (text.trim()) { pm.expect(() => JSON.parse(text)).to.not.throw(); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/prediction-tasks/:task_id/results?page=1&page_size=1&level=<level>&oversized=False",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "prediction-tasks",
+                ":task_id",
+                "results"
+              ],
+              "variable": [
+                {
+                  "key": "task_id",
+                  "value": "<uuid>",
+                  "description": "路径参数 task_id"
+                }
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "page_size",
+                  "value": "1",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "level",
+                  "value": "<level>",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "oversized",
+                  "value": "False",
+                  "description": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "A26：查询风险队列\n权限：Viewer 及以上\n来源：docs/04-API与数据库规格.md 的 A26 行"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "仓库与解析",
+      "item": [
+        {
+          "name": "A07 POST /api/v1/repositories",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"状态码为 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test(\"响应可解析\", () => { const text = pm.response.text(); if (text.trim()) { pm.expect(() => JSON.parse(text)).to.not.throw(); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/repositories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "repositories"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "A07：添加仓库并返回采集任务\n权限：Member 及以上\n来源：docs/04-API与数据库规格.md 的 A07 行"
+          },
+          "response": []
+        },
+        {
+          "name": "A08 GET /api/v1/repositories",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"状态码为 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test(\"响应可解析\", () => { const text = pm.response.text(); if (text.trim()) { pm.expect(() => JSON.parse(text)).to.not.throw(); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/repositories?page=1&page_size=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "repositories"
+              ],
+              "variable": [],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "page_size",
+                  "value": "1",
+                  "description": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "A08：仓库列表\n权限：Viewer 及以上\n来源：docs/04-API与数据库规格.md 的 A08 行"
+          },
+          "response": []
+        },
+        {
+          "name": "A09 GET /api/v1/repositories/{repository_id}",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"状态码为 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test(\"响应可解析\", () => { const text = pm.response.text(); if (text.trim()) { pm.expect(() => JSON.parse(text)).to.not.throw(); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/repositories/:repository_id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "repositories",
+                ":repository_id"
+              ],
+              "variable": [
+                {
+                  "key": "repository_id",
+                  "value": "<uuid>",
+                  "description": "路径参数 repository_id"
+                }
+              ],
+              "query": []
+            },
+            "description": "A09：仓库详情、进度和质量摘要\n权限：Viewer 及以上\n来源：docs/04-API与数据库规格.md 的 A09 行"
+          },
+          "response": []
+        },
+        {
+          "name": "A11 GET /api/v1/repositories/{repository_id}/commits",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"状态码为 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test(\"响应可解析\", () => { const text = pm.response.text(); if (text.trim()) { pm.expect(() => JSON.parse(text)).to.not.throw(); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/repositories/:repository_id/commits?page=1&page_size=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "repositories",
+                ":repository_id",
+                "commits"
+              ],
+              "variable": [
+                {
+                  "key": "repository_id",
+                  "value": "<uuid>",
+                  "description": "路径参数 repository_id"
+                }
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "page_size",
+                  "value": "1",
+                  "description": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "A11：提交列表\n权限：Viewer 及以上\n来源：docs/04-API与数据库规格.md 的 A11 行"
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/v1/repositories/{repository_id}/commits/{sha}/files",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"状态码为 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test(\"响应可解析\", () => { const text = pm.response.text(); if (text.trim()) { pm.expect(() => JSON.parse(text)).to.not.throw(); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/repositories/:repository_id/commits/:sha/files?page=1&page_size=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "repositories",
+                ":repository_id",
+                "commits",
+                ":sha",
+                "files"
+              ],
+              "variable": [
+                {
+                  "key": "repository_id",
+                  "value": "<uuid>",
+                  "description": "路径参数 repository_id"
+                },
+                {
+                  "key": "sha",
+                  "value": "<uuid>",
+                  "description": "路径参数 sha"
+                }
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "page_size",
+                  "value": "1",
+                  "description": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Files\n来源：docs/04-API与数据库规格.md 正文，或 contracts/bootstrap-openapi.json 的 GET /api/v1/repositories/{repository_id}/commits/{sha}/files"
+          },
+          "response": []
+        },
+        {
+          "name": "A16 GET /api/v1/repositories/{repository_id}/feature-quality",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"状态码为 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test(\"响应可解析\", () => { const text = pm.response.text(); if (text.trim()) { pm.expect(() => JSON.parse(text)).to.not.throw(); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/repositories/:repository_id/feature-quality?run_id=00000000-0000-0000-0000-000000000000&page=1&page_size=1&feature=<feature>&missing=False",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "repositories",
+                ":repository_id",
+                "feature-quality"
+              ],
+              "variable": [
+                {
+                  "key": "repository_id",
+                  "value": "<uuid>",
+                  "description": "路径参数 repository_id"
+                }
+              ],
+              "query": [
+                {
+                  "key": "run_id",
+                  "value": "00000000-0000-0000-0000-000000000000",
+                  "description": "",
+                  "disabled": false
+                },
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "page_size",
+                  "value": "1",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "feature",
+                  "value": "<feature>",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "missing",
+                  "value": "False",
+                  "description": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "A16：特征质量摘要\n权限：Viewer 及以上\n来源：docs/04-API与数据库规格.md 的 A16 行"
+          },
+          "response": []
+        },
+        {
+          "name": "A15 POST /api/v1/repositories/{repository_id}/feature-runs",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"状态码为 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test(\"响应可解析\", () => { const text = pm.response.text(); if (text.trim()) { pm.expect(() => JSON.parse(text)).to.not.throw(); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/repositories/:repository_id/feature-runs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "repositories",
+                ":repository_id",
+                "feature-runs"
+              ],
+              "variable": [
+                {
+                  "key": "repository_id",
+                  "value": "<uuid>",
+                  "description": "路径参数 repository_id"
+                }
+              ],
+              "query": []
+            },
+            "description": "A15：启动特征提取\n权限：Member 及以上\n来源：docs/04-API与数据库规格.md 的 A15 行"
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/v1/repositories/{repository_id}/feature-runs",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"状态码为 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test(\"响应可解析\", () => { const text = pm.response.text(); if (text.trim()) { pm.expect(() => JSON.parse(text)).to.not.throw(); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/repositories/:repository_id/feature-runs?page=1&page_size=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "repositories",
+                ":repository_id",
+                "feature-runs"
+              ],
+              "variable": [
+                {
+                  "key": "repository_id",
+                  "value": "<uuid>",
+                  "description": "路径参数 repository_id"
+                }
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "page_size",
+                  "value": "1",
+                  "description": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Feature Runs\n来源：docs/04-API与数据库规格.md 正文，或 contracts/bootstrap-openapi.json 的 GET /api/v1/repositories/{repository_id}/feature-runs"
+          },
+          "response": []
+        },
+        {
+          "name": "A12 POST /api/v1/repositories/{repository_id}/fix-detection",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"状态码为 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test(\"响应可解析\", () => { const text = pm.response.text(); if (text.trim()) { pm.expect(() => JSON.parse(text)).to.not.throw(); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/repositories/:repository_id/fix-detection",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "repositories",
+                ":repository_id",
+                "fix-detection"
+              ],
+              "variable": [
+                {
+                  "key": "repository_id",
+                  "value": "<uuid>",
+                  "description": "路径参数 repository_id"
+                }
+              ],
+              "query": []
+            },
+            "description": "A12：运行 Fix 识别\n权限：Member 及以上\n来源：docs/04-API与数据库规格.md 的 A12 行"
+          },
+          "response": []
+        },
+        {
+          "name": "PATCH /api/v1/repositories/{repository_id}/fix-evidence/{assessment_id}/review",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"状态码为 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test(\"响应可解析\", () => { const text = pm.response.text(); if (text.trim()) { pm.expect(() => JSON.parse(text)).to.not.throw(); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/repositories/:repository_id/fix-evidence/:assessment_id/review",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "repositories",
+                ":repository_id",
+                "fix-evidence",
+                ":assessment_id",
+                "review"
+              ],
+              "variable": [
+                {
+                  "key": "repository_id",
+                  "value": "<uuid>",
+                  "description": "路径参数 repository_id"
+                },
+                {
+                  "key": "assessment_id",
+                  "value": "<uuid>",
+                  "description": "路径参数 assessment_id"
+                }
+              ],
+              "query": []
+            },
+            "description": "Review Fix\n来源：docs/04-API与数据库规格.md 正文，或 contracts/bootstrap-openapi.json 的 PATCH /api/v1/repositories/{repository_id}/fix-evidence/{assessment_id}/review"
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/v1/repositories/{repository_id}/fix-recommendations",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"状态码为 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test(\"响应可解析\", () => { const text = pm.response.text(); if (text.trim()) { pm.expect(() => JSON.parse(text)).to.not.throw(); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/repositories/:repository_id/fix-recommendations?sha=<sha>&limit=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "repositories",
+                ":repository_id",
+                "fix-recommendations"
+              ],
+              "variable": [
+                {
+                  "key": "repository_id",
+                  "value": "<uuid>",
+                  "description": "路径参数 repository_id"
+                }
+              ],
+              "query": [
+                {
+                  "key": "sha",
+                  "value": "<sha>",
+                  "description": "",
+                  "disabled": false
+                },
+                {
+                  "key": "limit",
+                  "value": "1",
+                  "description": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Fix Recommendations\n来源：docs/04-API与数据库规格.md 正文，或 contracts/bootstrap-openapi.json 的 GET /api/v1/repositories/{repository_id}/fix-recommendations"
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/v1/repositories/{repository_id}/fix-runs",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"状态码为 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test(\"响应可解析\", () => { const text = pm.response.text(); if (text.trim()) { pm.expect(() => JSON.parse(text)).to.not.throw(); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/repositories/:repository_id/fix-runs?page=1&page_size=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "repositories",
+                ":repository_id",
+                "fix-runs"
+              ],
+              "variable": [
+                {
+                  "key": "repository_id",
+                  "value": "<uuid>",
+                  "description": "路径参数 repository_id"
+                }
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "page_size",
+                  "value": "1",
+                  "description": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Fix Runs\n来源：docs/04-API与数据库规格.md 正文，或 contracts/bootstrap-openapi.json 的 GET /api/v1/repositories/{repository_id}/fix-runs"
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/v1/repositories/{repository_id}/fix-runs/{run_id}/evidence",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"状态码为 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test(\"响应可解析\", () => { const text = pm.response.text(); if (text.trim()) { pm.expect(() => JSON.parse(text)).to.not.throw(); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/repositories/:repository_id/fix-runs/:run_id/evidence?page=1&page_size=1&attention=False",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "repositories",
+                ":repository_id",
+                "fix-runs",
+                ":run_id",
+                "evidence"
+              ],
+              "variable": [
+                {
+                  "key": "repository_id",
+                  "value": "<uuid>",
+                  "description": "路径参数 repository_id"
+                },
+                {
+                  "key": "run_id",
+                  "value": "<uuid>",
+                  "description": "路径参数 run_id"
+                }
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "page_size",
+                  "value": "1",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "attention",
+                  "value": "False",
+                  "description": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Fix Evidence\n来源：docs/04-API与数据库规格.md 正文，或 contracts/bootstrap-openapi.json 的 GET /api/v1/repositories/{repository_id}/fix-runs/{run_id}/evidence"
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/v1/repositories/{repository_id}/parse",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"状态码为 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test(\"响应可解析\", () => { const text = pm.response.text(); if (text.trim()) { pm.expect(() => JSON.parse(text)).to.not.throw(); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/repositories/:repository_id/parse",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "repositories",
+                ":repository_id",
+                "parse"
+              ],
+              "variable": [
+                {
+                  "key": "repository_id",
+                  "value": "<uuid>",
+                  "description": "路径参数 repository_id"
+                }
+              ],
+              "query": []
+            },
+            "description": "Parse\n来源：docs/04-API与数据库规格.md 正文，或 contracts/bootstrap-openapi.json 的 POST /api/v1/repositories/{repository_id}/parse"
+          },
+          "response": []
+        },
+        {
+          "name": "A10 POST /api/v1/repositories/{repository_id}/sync",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"状态码为 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test(\"响应可解析\", () => { const text = pm.response.text(); if (text.trim()) { pm.expect(() => JSON.parse(text)).to.not.throw(); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/repositories/:repository_id/sync",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "repositories",
+                ":repository_id",
+                "sync"
+              ],
+              "variable": [
+                {
+                  "key": "repository_id",
+                  "value": "<uuid>",
+                  "description": "路径参数 repository_id"
+                }
+              ],
+              "query": []
+            },
+            "description": "A10：增量同步\n权限：Member 及以上\n来源：docs/04-API与数据库规格.md 的 A10 行"
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/v1/repositories/{repository_id}/sync-windows",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"状态码为 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test(\"响应可解析\", () => { const text = pm.response.text(); if (text.trim()) { pm.expect(() => JSON.parse(text)).to.not.throw(); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/repositories/:repository_id/sync-windows?page=1&page_size=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "repositories",
+                ":repository_id",
+                "sync-windows"
+              ],
+              "variable": [
+                {
+                  "key": "repository_id",
+                  "value": "<uuid>",
+                  "description": "路径参数 repository_id"
+                }
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "page_size",
+                  "value": "1",
+                  "description": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Sync Windows\n来源：docs/04-API与数据库规格.md 正文，或 contracts/bootstrap-openapi.json 的 GET /api/v1/repositories/{repository_id}/sync-windows"
+          },
+          "response": []
+        },
+        {
+          "name": "A13 POST /api/v1/repositories/{repository_id}/szz-runs",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"状态码为 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test(\"响应可解析\", () => { const text = pm.response.text(); if (text.trim()) { pm.expect(() => JSON.parse(text)).to.not.throw(); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/repositories/:repository_id/szz-runs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "repositories",
+                ":repository_id",
+                "szz-runs"
+              ],
+              "variable": [
+                {
+                  "key": "repository_id",
+                  "value": "<uuid>",
+                  "description": "路径参数 repository_id"
+                }
+              ],
+              "query": []
+            },
+            "description": "A13：启动 SZZ\n权限：Member 及以上\n来源：docs/04-API与数据库规格.md 的 A13 行"
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/v1/repositories/{repository_id}/szz-runs",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"状态码为 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test(\"响应可解析\", () => { const text = pm.response.text(); if (text.trim()) { pm.expect(() => JSON.parse(text)).to.not.throw(); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/repositories/:repository_id/szz-runs?page=1&page_size=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "repositories",
+                ":repository_id",
+                "szz-runs"
+              ],
+              "variable": [
+                {
+                  "key": "repository_id",
+                  "value": "<uuid>",
+                  "description": "路径参数 repository_id"
+                }
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "page_size",
+                  "value": "1",
+                  "description": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Szz Runs\n来源：docs/04-API与数据库规格.md 正文，或 contracts/bootstrap-openapi.json 的 GET /api/v1/repositories/{repository_id}/szz-runs"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "任务",
+      "item": [
+        {
+          "name": "A29 GET /api/v1/tasks",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"状态码为 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test(\"响应可解析\", () => { const text = pm.response.text(); if (text.trim()) { pm.expect(() => JSON.parse(text)).to.not.throw(); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tasks?type=<type>&status=<status>&page=1&page_size=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tasks"
+              ],
+              "variable": [],
+              "query": [
+                {
+                  "key": "type",
+                  "value": "<type>",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "<status>",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "page_size",
+                  "value": "1",
+                  "description": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "A29：任务列表\n权限：Viewer 及以上\n来源：docs/04-API与数据库规格.md 的 A29 行"
+          },
+          "response": []
+        },
+        {
+          "name": "A35 POST /api/v1/tasks/diagnostic",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"状态码为 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test(\"响应可解析\", () => { const text = pm.response.text(); if (text.trim()) { pm.expect(() => JSON.parse(text)).to.not.throw(); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tasks/diagnostic",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tasks",
+                "diagnostic"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "A35：开发环境受限诊断任务\n权限：Member 及以上\n来源：docs/04-API与数据库规格.md 的 A35 行"
+          },
+          "response": []
+        },
+        {
+          "name": "A30 GET /api/v1/tasks/{task_id}",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"状态码为 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test(\"响应可解析\", () => { const text = pm.response.text(); if (text.trim()) { pm.expect(() => JSON.parse(text)).to.not.throw(); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tasks/:task_id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tasks",
+                ":task_id"
+              ],
+              "variable": [
+                {
+                  "key": "task_id",
+                  "value": "<uuid>",
+                  "description": "路径参数 task_id"
+                }
+              ],
+              "query": []
+            },
+            "description": "A30：任务详情\n权限：Viewer 及以上\n来源：docs/04-API与数据库规格.md 的 A30 行"
+          },
+          "response": []
+        },
+        {
+          "name": "A32 POST /api/v1/tasks/{task_id}/cancel",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"状态码为 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test(\"响应可解析\", () => { const text = pm.response.text(); if (text.trim()) { pm.expect(() => JSON.parse(text)).to.not.throw(); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tasks/:task_id/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tasks",
+                ":task_id",
+                "cancel"
+              ],
+              "variable": [
+                {
+                  "key": "task_id",
+                  "value": "<uuid>",
+                  "description": "路径参数 task_id"
+                }
+              ],
+              "query": []
+            },
+            "description": "A32：请求取消任务\n权限：Member 及以上\n来源：docs/04-API与数据库规格.md 的 A32 行"
+          },
+          "response": []
+        },
+        {
+          "name": "A31 POST /api/v1/tasks/{task_id}/retry",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"状态码为 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test(\"响应可解析\", () => { const text = pm.response.text(); if (text.trim()) { pm.expect(() => JSON.parse(text)).to.not.throw(); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tasks/:task_id/retry",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tasks",
+                ":task_id",
+                "retry"
+              ],
+              "variable": [
+                {
+                  "key": "task_id",
+                  "value": "<uuid>",
+                  "description": "路径参数 task_id"
+                }
+              ],
+              "query": []
+            },
+            "description": "A31：创建重试任务\n权限：Member 及以上\n来源：docs/04-API与数据库规格.md 的 A31 行"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "候选预测",
+      "item": [
+        {
+          "name": "A24 POST /api/v1/predictions/candidate",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"状态码为 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test(\"响应可解析\", () => { const text = pm.response.text(); if (text.trim()) { pm.expect(() => JSON.parse(text)).to.not.throw(); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/predictions/candidate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "predictions",
+                "candidate"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "A24：候选 ref 或 diff 预测\n权限：Member 及以上\n来源：docs/04-API与数据库规格.md 的 A24 行"
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/v1/predictions/llm",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"状态码为 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test(\"响应可解析\", () => { const text = pm.response.text(); if (text.trim()) { pm.expect(() => JSON.parse(text)).to.not.throw(); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/predictions/llm",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "predictions",
+                "llm"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Llm\n来源：docs/04-API与数据库规格.md 正文，或 contracts/bootstrap-openapi.json 的 POST /api/v1/predictions/llm"
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/v1/predictions/llm/providers",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"状态码为 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test(\"响应可解析\", () => { const text = pm.response.text(); if (text.trim()) { pm.expect(() => JSON.parse(text)).to.not.throw(); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/predictions/llm/providers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "predictions",
+                "llm",
+                "providers"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Llm Providers\n来源：docs/04-API与数据库规格.md 正文，或 contracts/bootstrap-openapi.json 的 GET /api/v1/predictions/llm/providers"
+          },
+          "response": []
+        },
+        {
+          "name": "A27 GET /api/v1/predictions/{prediction_id}/explanation",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"状态码为 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test(\"响应可解析\", () => { const text = pm.response.text(); if (text.trim()) { pm.expect(() => JSON.parse(text)).to.not.throw(); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/predictions/:prediction_id/explanation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "predictions",
+                ":prediction_id",
+                "explanation"
+              ],
+              "variable": [
+                {
+                  "key": "prediction_id",
+                  "value": "<uuid>",
+                  "description": "路径参数 prediction_id"
+                }
+              ],
+              "query": []
+            },
+            "description": "A27：预测解释详情\n权限：Viewer 及以上\n来源：docs/04-API与数据库规格.md 的 A27 行"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "审计与运维",
+      "item": [
+        {
+          "name": "A34 GET /api/v1/health",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"状态码为 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test(\"响应可解析\", () => { const text = pm.response.text(); if (text.trim()) { pm.expect(() => JSON.parse(text)).to.not.throw(); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "health"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "A34：最小存活状态\n权限：无需登录\n来源：docs/04-API与数据库规格.md 的 A34 行"
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/v1/health/ready",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"状态码为 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test(\"响应可解析\", () => { const text = pm.response.text(); if (text.trim()) { pm.expect(() => JSON.parse(text)).to.not.throw(); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/health/ready",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "health",
+                "ready"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Readiness\n来源：docs/04-API与数据库规格.md 正文，或 contracts/bootstrap-openapi.json 的 GET /api/v1/health/ready"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "数据集",
+      "item": [
+        {
+          "name": "POST /api/v1/assets/import",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"状态码为 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test(\"响应可解析\", () => { const text = pm.response.text(); if (text.trim()) { pm.expect(() => JSON.parse(text)).to.not.throw(); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/assets/import?columns=<columns>&license=<license>",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "assets",
+                "import"
+              ],
+              "variable": [],
+              "query": [
+                {
+                  "key": "columns",
+                  "value": "<columns>",
+                  "description": "",
+                  "disabled": false
+                },
+                {
+                  "key": "license",
+                  "value": "<license>",
+                  "description": "",
+                  "disabled": false
+                }
+              ]
+            },
+            "description": "Import Upload\n来源：docs/04-API与数据库规格.md 正文，或 contracts/bootstrap-openapi.json 的 POST /api/v1/assets/import"
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/v1/assets/import-columns",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"状态码为 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test(\"响应可解析\", () => { const text = pm.response.text(); if (text.trim()) { pm.expect(() => JSON.parse(text)).to.not.throw(); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/assets/import-columns?path=<path>",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "assets",
+                "import-columns"
+              ],
+              "variable": [],
+              "query": [
+                {
+                  "key": "path",
+                  "value": "<path>",
+                  "description": "",
+                  "disabled": false
+                }
+              ]
+            },
+            "description": "Import Columns\n来源：docs/04-API与数据库规格.md 正文，或 contracts/bootstrap-openapi.json 的 GET /api/v1/assets/import-columns"
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/v1/assets/import-from-path",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"状态码为 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test(\"响应可解析\", () => { const text = pm.response.text(); if (text.trim()) { pm.expect(() => JSON.parse(text)).to.not.throw(); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/assets/import-from-path",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "assets",
+                "import-from-path"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Import From Path\n来源：docs/04-API与数据库规格.md 正文，或 contracts/bootstrap-openapi.json 的 POST /api/v1/assets/import-from-path"
+          },
+          "response": []
+        },
+        {
+          "name": "A17 POST /api/v1/datasets",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"状态码为 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test(\"响应可解析\", () => { const text = pm.response.text(); if (text.trim()) { pm.expect(() => JSON.parse(text)).to.not.throw(); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/datasets",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "datasets"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "A17：创建不可变数据集\n权限：Member 及以上\n来源：docs/04-API与数据库规格.md 的 A17 行"
+          },
+          "response": []
+        },
+        {
+          "name": "A18 GET /api/v1/datasets",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"状态码为 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test(\"响应可解析\", () => { const text = pm.response.text(); if (text.trim()) { pm.expect(() => JSON.parse(text)).to.not.throw(); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/datasets?page=1&page_size=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "datasets"
+              ],
+              "variable": [],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "page_size",
+                  "value": "1",
+                  "description": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "A18：数据集列表\n权限：Viewer 及以上\n来源：docs/04-API与数据库规格.md 的 A18 行"
+          },
+          "response": []
+        },
+        {
+          "name": "A19 GET /api/v1/datasets/{dataset_id}",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"状态码为 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test(\"响应可解析\", () => { const text = pm.response.text(); if (text.trim()) { pm.expect(() => JSON.parse(text)).to.not.throw(); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/datasets/:dataset_id?offset=1&limit=1&format=<format>&partition=<partition>&filter_partition=<filter_partition>&filter_label=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "datasets",
+                ":dataset_id"
+              ],
+              "variable": [
+                {
+                  "key": "dataset_id",
+                  "value": "<uuid>",
+                  "description": "路径参数 dataset_id"
+                }
+              ],
+              "query": [
+                {
+                  "key": "offset",
+                  "value": "1",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "1",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "format",
+                  "value": "<format>",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "partition",
+                  "value": "<partition>",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "filter_partition",
+                  "value": "<filter_partition>",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "filter_label",
+                  "value": "1",
+                  "description": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "A19：数据集详情与审计结果\n权限：Viewer 及以上\n来源：docs/04-API与数据库规格.md 的 A19 行"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "模型研究",
+      "item": [
+        {
+          "name": "A20 POST /api/v1/model-runs",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"状态码为 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test(\"响应可解析\", () => { const text = pm.response.text(); if (text.trim()) { pm.expect(() => JSON.parse(text)).to.not.throw(); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/model-runs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "model-runs"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "A20：发起训练\n权限：Member 及以上\n来源：docs/04-API与数据库规格.md 的 A20 行"
+          },
+          "response": []
+        },
+        {
+          "name": "A21 GET /api/v1/model-runs/{run_id}",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"状态码为 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test(\"响应可解析\", () => { const text = pm.response.text(); if (text.trim()) { pm.expect(() => JSON.parse(text)).to.not.throw(); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/model-runs/:run_id?artifact=<artifact>",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "model-runs",
+                ":run_id"
+              ],
+              "variable": [
+                {
+                  "key": "run_id",
+                  "value": "<uuid>",
+                  "description": "路径参数 run_id"
+                }
+              ],
+              "query": [
+                {
+                  "key": "artifact",
+                  "value": "<artifact>",
+                  "description": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "A21：训练状态、配置和指标\n权限：Viewer 及以上\n来源：docs/04-API与数据库规格.md 的 A21 行"
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/v1/model-runs/{run_id}/pool",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"状态码为 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test(\"响应可解析\", () => { const text = pm.response.text(); if (text.trim()) { pm.expect(() => JSON.parse(text)).to.not.throw(); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/model-runs/:run_id/pool",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "model-runs",
+                ":run_id",
+                "pool"
+              ],
+              "variable": [
+                {
+                  "key": "run_id",
+                  "value": "<uuid>",
+                  "description": "路径参数 run_id"
+                }
+              ],
+              "query": []
+            },
+            "description": "Pool Add\n来源：docs/04-API与数据库规格.md 正文，或 contracts/bootstrap-openapi.json 的 POST /api/v1/model-runs/{run_id}/pool"
+          },
+          "response": []
+        },
+        {
+          "name": "A22 POST /api/v1/model-runs/{run_id}/publish",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"状态码为 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test(\"响应可解析\", () => { const text = pm.response.text(); if (text.trim()) { pm.expect(() => JSON.parse(text)).to.not.throw(); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/model-runs/:run_id/publish",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "model-runs",
+                ":run_id",
+                "publish"
+              ],
+              "variable": [
+                {
+                  "key": "run_id",
+                  "value": "<uuid>",
+                  "description": "路径参数 run_id"
+                }
+              ],
+              "query": []
+            },
+            "description": "A22：发布模型\n权限：Admin\n来源：docs/04-API与数据库规格.md 的 A22 行"
+          },
+          "response": []
+        },
+        {
+          "name": "A36 GET /api/v1/model-runs/{run_id}/risk-items",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"状态码为 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test(\"响应可解析\", () => { const text = pm.response.text(); if (text.trim()) { pm.expect(() => JSON.parse(text)).to.not.throw(); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/model-runs/:run_id/risk-items?page=1&page_size=1&partition=[]",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "model-runs",
+                ":run_id",
+                "risk-items"
+              ],
+              "variable": [
+                {
+                  "key": "run_id",
+                  "value": "<uuid>",
+                  "description": "路径参数 run_id"
+                }
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "page_size",
+                  "value": "1",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "partition",
+                  "value": "[]",
+                  "description": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "A36：历史风险列表：按模型运行返回逐提交概率与风险等级，默认只列验证与测试分区，不返回真实标签\n权限：Viewer 及以上\n来源：docs/04-API与数据库规格.md 的 A36 行"
+          },
+          "response": []
+        },
+        {
+          "name": "A23 GET /api/v1/models",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"状态码为 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test(\"响应可解析\", () => { const text = pm.response.text(); if (text.trim()) { pm.expect(() => JSON.parse(text)).to.not.throw(); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/models?page=1&page_size=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "models"
+              ],
+              "variable": [],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "page_size",
+                  "value": "1",
+                  "description": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "A23：研究运行/已注册工件和插件；产品列表须另验资格\n权限：Viewer 及以上\n来源：docs/04-API与数据库规格.md 的 A23 行"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "认证与会话",
+      "item": [
+        {
+          "name": "A01 POST /api/v1/auth/login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"状态码为 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test(\"响应可解析\", () => { const text = pm.response.text(); if (text.trim()) { pm.expect(() => JSON.parse(text)).to.not.throw(); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "A01：登录并创建会话\n权限：无需登录\n来源：docs/04-API与数据库规格.md 的 A01 行"
+          },
+          "response": []
+        },
+        {
+          "name": "A02 POST /api/v1/auth/logout",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"状态码为 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test(\"响应可解析\", () => { const text = pm.response.text(); if (text.trim()) { pm.expect(() => JSON.parse(text)).to.not.throw(); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "logout"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "A02：撤销当前 refresh/session\n权限：无需登录\n来源：docs/04-API与数据库规格.md 的 A02 行"
+          },
+          "response": []
+        },
+        {
+          "name": "A03 POST /api/v1/auth/refresh",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"状态码为 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test(\"响应可解析\", () => { const text = pm.response.text(); if (text.trim()) { pm.expect(() => JSON.parse(text)).to.not.throw(); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "refresh"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "A03：刷新 access token\n权限：无需登录\n来源：docs/04-API与数据库规格.md 的 A03 行"
+          },
+          "response": []
+        },
+        {
+          "name": "A04 GET /api/v1/users/me",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"状态码为 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test(\"响应可解析\", () => { const text = pm.response.text(); if (text.trim()) { pm.expect(() => JSON.parse(text)).to.not.throw(); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "me"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "A04：当前用户信息\n权限：Viewer 及以上\n来源：docs/04-API与数据库规格.md 的 A04 行"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "追溯与模型",
+      "item": [
+        {
+          "name": "A14 GET /api/v1/szz-runs/{run_id}/links",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"状态码为 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test(\"响应可解析\", () => { const text = pm.response.text(); if (text.trim()) { pm.expect(() => JSON.parse(text)).to.not.throw(); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/szz-runs/:run_id/links?page=1&page_size=1&item_id=00000000-0000-0000-0000-000000000000",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "szz-runs",
+                ":run_id",
+                "links"
+              ],
+              "variable": [
+                {
+                  "key": "run_id",
+                  "value": "<uuid>",
+                  "description": "路径参数 run_id"
+                }
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "page_size",
+                  "value": "1",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "item_id",
+                  "value": "00000000-0000-0000-0000-000000000000",
+                  "description": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "A14：查询 SZZ 行级证据\n权限：Viewer 及以上\n来源：docs/04-API与数据库规格.md 的 A14 行"
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/v1/szz-runs/{run_id}/results",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"状态码为 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test(\"响应可解析\", () => { const text = pm.response.text(); if (text.trim()) { pm.expect(() => JSON.parse(text)).to.not.throw(); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/szz-runs/:run_id/results?page=1&page_size=1&attention=False",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "szz-runs",
+                ":run_id",
+                "results"
+              ],
+              "variable": [
+                {
+                  "key": "run_id",
+                  "value": "<uuid>",
+                  "description": "路径参数 run_id"
+                }
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "page_size",
+                  "value": "1",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "attention",
+                  "value": "False",
+                  "description": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Szz Results\n来源：docs/04-API与数据库规格.md 正文，或 contracts/bootstrap-openapi.json 的 GET /api/v1/szz-runs/{run_id}/results"
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}
