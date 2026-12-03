@@ -57,3 +57,7 @@ probe/repos/
 
 # 大结果文件（项目根目录的 out/）
 out/*.csv
+
+# 本机直连栈的启动/停止脚本，默认路径写死了本机的 MySQL 与 Redis，只本地使用
+/scripts/Start-LocalStack.ps1
+/scripts/Stop-LocalStack.ps1
