@@ -68,6 +68,19 @@ DIFF_HEADER = re.compile(r"^diff --git ")
 HUNK_HEADER = re.compile(r"^@@ ")
 
 
+def fold_shap(values):
+    """把 shap 的多种返回折成（样本数，特征数）的正类贡献。
+
+    shap 0.47 起二元分类返回（样本数，特征数，类别数），旧版返回两个类别各一份的列表。
+    """
+    import numpy as np
+
+    if isinstance(values, list):
+        values = values[1] if len(values) > 1 else values[0]
+    array = np.asarray(values, dtype=float)
+    return array[..., -1] if array.ndim == 3 else array
+
+
 class SyncTimeout(Exception):
     pass
 
@@ -471,9 +484,8 @@ class PredictionService:
         else:
             import shap
 
-            values = shap.TreeExplainer(model).shap_values(np.asarray(matrix, dtype=float))
-            values = values[1] if isinstance(values, list) else values
-            contributions = np.asarray(values, dtype=float)
+            raw = shap.TreeExplainer(model).shap_values(np.asarray(matrix, dtype=float))
+            contributions = fold_shap(raw)
             method = "rf-shap-tree-v1"
         factors = []
         for row_index in range(len(matrix)):
