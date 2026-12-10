@@ -1,0 +1,10 @@
+{
+  "first_post_ms": 1164.62,
+  "first_post_status": 202,
+  "repeat_ack_samples": 20,
+  "repeat_ack_p50_ms": 11.86,
+  "repeat_ack_p95_ms": 13.77,
+  "repeat_ack_max_ms": 14.08,
+  "task_id": "11723d0c-4744-4d78-bdd0-58c62f18fef0",
+  "status_after_first": "queued"
+}
