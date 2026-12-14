@@ -46,6 +46,11 @@
       "CandidateBody": {
         "additionalProperties": false,
         "properties": {
+          "allow_approximate": {
+            "default": true,
+            "title": "Allow Approximate",
+            "type": "boolean"
+          },
           "base_ref": {
             "maxLength": 255,
             "minLength": 1,
