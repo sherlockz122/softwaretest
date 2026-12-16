@@ -123,8 +123,9 @@ def test_feature_plan_normalization_and_defaults():
     assert plan["features"] == ["la", "ld", "age"]
     assert plan["forms"] == {"la": "standardize", "ld": "raw", "age": "standardize"}
     assert policy.feature_plan("rf", None, None)["features"] == list(NUMERIC_FIELDS)
+    # v5 反馈口径：默认全部标准化（与插件无关），逐特征覆盖保留
     assert policy.feature_plan("rf", None, None)["forms"] == {
-        name: "raw" for name in NUMERIC_FIELDS
+        name: "standardize" for name in NUMERIC_FIELDS
     }
     assert policy.feature_plan("lr", None, None)["forms"] == {
         name: "standardize" for name in NUMERIC_FIELDS

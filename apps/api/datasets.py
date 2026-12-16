@@ -88,18 +88,33 @@ def detail(
     offset: int = Query(default=0, ge=0, le=200000),
     limit: int = Query(default=100, ge=1, le=100),
     format: Literal["json", "csv"] = "json",
-    partition: Literal["train", "validation", "test"] = "train",
+    partition: Literal["train", "validation", "test", "all"] = "train",
     filter_partition: Literal["train", "validation", "test"] | None = Query(default=None),
     filter_label: int | None = Query(default=None, ge=0, le=1),
 ):
     if format == "csv":
-        path = service(request).download(str(dataset_id), partition)
+        if partition == "all":
+            # 反馈口径：总和二维数据集导出（全部分区 + split 列）
+            path = service(request).export_all(str(dataset_id))
+            filename = f"{dataset_id}-all.csv"
+        else:
+            path = service(request).download(str(dataset_id), partition)
+            filename = f"{dataset_id}-{partition}.csv"
         return FileResponse(
             path,
             media_type="text/csv",
-            filename=f"{dataset_id}-{partition}.csv",
+            filename=filename,
             headers={"Cache-Control": "no-store"},
         )
     return service(request).detail(
         str(dataset_id), offset, limit, filter_partition, filter_label
     )
+
+
+@router.get("/{dataset_id:uuid}/distribution")
+def distribution(
+    dataset_id: UUID,
+    request: Request,
+    user=Depends(current_user),
+):
+    return service(request).distribution(str(dataset_id))

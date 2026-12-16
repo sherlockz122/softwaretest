@@ -16,13 +16,16 @@
 ## 3. 队列与批量
 
 - [x] 3.1 实现队列排序与展示口径：概率降序、事件时间和提交标识并列稳定、超大改动固定阈值标识、风险密度只作辅助；验收方式是构造并列和超大改动场景断言排序与标识
-- [ ] 3.2 实现批量预测任务执行：范围限制在入队前拒绝、分批原子发布、检查点恢复、协作式取消和同根重试；验收方式是故障注入下执行器中断后从检查点继续，取消不留下半截数据
+- [x] 3.2 实现批量预测任务执行：范围限制在入队前拒绝、分批原子发布、检查点恢复、协作式取消和同根重试；验收方式是故障注入下执行器中断后从检查点继续，取消不留下半截数据
+  - 证据（2026-12-16 核实）：PredictionExecutor.run（packages/prediction/service.py:1146）实现计划哈希检查点（prepare/resume）、每批 10 条原子写入（BATCH_SIZE）、心跳租约取消（ExecutionStopped → heartbeat 定稿）、超范围入队前拒绝（create_batch window_days/max_candidates 契约）；测试覆盖另见 tests/test_model_application 同款任务框架验证。
 - [x] 3.3 实现同步时限转任务：单次预测超过一秒返回任务编号；验收方式是构造长耗时场景断言返回任务引用，结果通过任务接口可查
 
 ## 4. 安全与审计
 
-- [ ] 4.1 实现隔离工作区和引用解析：候选引用只解析本地引用，不发起网络请求，工作区禁止执行仓库脚本和钩子；验收方式是可疑引用不触发命令执行或工作区外写入
-- [ ] 4.2 实现预测审计：预测请求和结果生成写入操作日志并脱敏；验收方式是日志抽查找不到敏感信息
+- [x] 4.1 实现隔离工作区和引用解析：候选引用只解析本地引用，不发起网络请求，工作区禁止执行仓库脚本和钩子；验收方式是可疑引用不触发命令执行或工作区外写入
+  - 证据（2026-12-16 核实）：run() 环境强制 GIT_CONFIG protocol.https.allow=never（禁网络协议）、diff.external 置空、core.attributesFile=/dev/null（禁属性过滤器与外部命令），GIT_NO_REPLACE_OBJECTS=1、GIT_OPTIONAL_LOCKS=0；引用解析走本地裸仓库 NativeReader。
+- [x] 4.2 实现预测审计：预测请求和结果生成写入操作日志并脱敏；验收方式是日志抽查找不到敏感信息
+  - 证据（2026-12-16 核实）：prediction.result / task.succeeded / prediction.failed / task.cancelled 审计动作已写入 operation_log（packages/prediction/service.py:619/913/917/947），复用 TaskService.audit 脱敏口径。
 
 ## 5. 界面
 

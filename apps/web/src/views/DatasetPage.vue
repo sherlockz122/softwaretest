@@ -21,6 +21,19 @@ const filterPartition = ref("");
 const filterLabel = ref("");
 const downloadError = ref(null);
 const downloading = ref(false);
+const distribution = useLatest((id, signal) =>
+  client.request(`/datasets/${encodeURIComponent(id)}/distribution`, {
+    signal,
+  }),
+);
+const distributionRows = computed(() => {
+  const raw = distribution.data.value || {};
+  return Object.fromEntries(
+    ["train", "validation", "test"]
+      .filter((p) => raw[p] && raw[p].rows)
+      .map((p) => [p, raw[p]]),
+  );
+});
 const data = useLatest((id, signal) => {
   const filters = [
     filterPartition.value && `filter_partition=${filterPartition.value}`,
@@ -54,6 +67,7 @@ watch(
   (id) => {
     offset.value = 0;
     data.load(id);
+    distribution.load(id);
   },
   { immediate: true },
 );
@@ -221,6 +235,47 @@ async function download(partition) {
             </tbody>
           </table>
         </div>
+        <p>
+          <button :disabled="downloading" @click="download('all')">
+            导出总和二维数据集（CSV，全部分区 + split 列）
+          </button>
+        </p>
+        <fieldset
+          v-if="distributionRows.length"
+          class="distribution"
+        >
+          <legend>各分区分布（复训练前先看这里）</legend>
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>分区</th>
+                  <th>行数</th>
+                  <th>正常</th>
+                  <th>有缺陷</th>
+                  <th>时间范围（起点–终点事件）</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr
+                  v-for="(value, partition) in distributionRows"
+                  :key="partition"
+                >
+                  <td>{{ label(partitions, partition) }}</td>
+                  <td>{{ value.rows }}</td>
+                  <td>{{ value.classes.clean }}</td>
+                  <td>{{ value.classes.buggy }}</td>
+                  <td>{{ value.first_event }}–{{ value.last_event }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="hint">
+            每项数值指标的均值/标准差也随分布接口返回；均值与标准差只看各分区原始
+            特征，训练请求内的清洗与特征选择不会改变数据集本身。两区比例悬殊或
+            指标分布漂移时，训练与复用前要谨慎。
+          </p>
+        </fieldset>
         <details>
           <summary>数据来源和划分详情</summary>
           <dl>

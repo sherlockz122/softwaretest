@@ -75,6 +75,42 @@ async function submit() {
     submitting.value = false;
   }
 }
+// 批量预测（反馈口径：单条合入前评审之外的批量入口，结果进风险队列）
+const batchRepositoryId = ref("");
+const batchModelRunId = ref("");
+const batchWindowDays = ref(90);
+const batchLimit = ref(100);
+const batchSubmitting = ref(false);
+const batchError = ref(null);
+const batchAck = ref(null);
+async function submitBatch() {
+  if (batchSubmitting.value) return;
+  batchSubmitting.value = true;
+  batchError.value = null;
+  batchAck.value = null;
+  const body = {
+    repository_id: batchRepositoryId.value,
+    model_run_id: batchModelRunId.value,
+    window_days: Number(batchWindowDays.value),
+    max_candidates: Number(batchLimit.value),
+  };
+  try {
+    const response = await client.request("/prediction-tasks", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Idempotency-Key": keys.get("batch", body),
+      },
+      body: JSON.stringify(body),
+    });
+    keys.done("batch", body);
+    batchAck.value = response;
+  } catch (failure) {
+    batchError.value = failure;
+  } finally {
+    batchSubmitting.value = false;
+  }
+}
 </script>
 <template>
   <section>
@@ -180,6 +216,75 @@ async function submit() {
       </p>
     </form>
     <p v-else>当前账号可查看评审结果；提交预测需要Member或Admin权限。</p>
+    <RequestError :error="batchError" />
+    <form v-if="canCreate" @submit.prevent="submitBatch">
+      <fieldset class="batch-choice">
+        <legend>批量预测（时间窗扫描，结果进风险队列）</legend>
+        <label
+          >仓库<select
+            v-model="batchRepositoryId"
+            required
+            :disabled="batchSubmitting"
+          >
+            <option value="">请选择仓库</option>
+            <option
+              v-for="repo in repos.data.value?.items || []"
+              :key="repo.id"
+              :value="repo.id"
+            >
+              {{ repo.url }} · {{ repo.parse_status || "未解析" }}
+            </option>
+          </select></label
+        >
+        <label
+          >已注册模型<select
+            v-model="batchModelRunId"
+            required
+            :disabled="batchSubmitting"
+          >
+            <option value="">请选择模型</option>
+            <option v-for="row in registered" :key="row.id" :value="row.id">
+              {{ row.display_number || row.id.slice(0, 8) }} ·
+              {{ row.plugin === "lr" ? "逻辑回归" : "随机森林" }}
+            </option>
+          </select></label
+        >
+        <label
+          >扫描时间窗（天）<input
+            v-model.number="batchWindowDays"
+            type="number"
+            min="1"
+            max="90"
+            step="1"
+            required
+            :disabled="batchSubmitting"
+        /></label>
+        <label
+          >候选数量上限<input
+            v-model.number="batchLimit"
+            type="number"
+            min="1"
+            max="500"
+            step="1"
+            required
+            :disabled="batchSubmitting"
+        /></label>
+        <button
+          :disabled="
+            batchSubmitting || !batchRepositoryId || !batchModelRunId
+          "
+        >
+          {{ batchSubmitting ? "正在提交…" : "发起批量预测" }}
+        </button>
+        <RouterLink v-if="batchAck" :to="`/risk?task=${batchAck.task_id}`"
+          >查看风险队列</RouterLink
+        >
+        <p class="hint">
+          批量结果按概率降序进风险队列，与单条评审共用评估口径；比较模型效果请到
+          <RouterLink to="/evaluate">评估页</RouterLink>（评估与预测分开）。
+        </p>
+      </fieldset>
+    </form>
     <template v-if="ack">
       <p role="status">预测已转入后台任务。</p>
       <div class="actions">
@@ -196,6 +301,14 @@ async function submit() {
         概率 {{ number(result.probability) }} · 等级 {{
           levelNames[result.risk_level] || result.risk_level
         }}
+        <span class="level-help"
+          >?
+          <span class="tip"
+            >高中低判定定义：概率 ≥ 判定阈值判高；≥ 阈值一半判中；其余判低。
+            阈值来自模型注册时的验证集时间后段 F1 最大化（没有验证分区时用训练区
+            内部切分并在报告标注）。超过阈值是研究口径的风险分级，不构成缺陷证明。</span
+          ></span
+        >
         · Effort {{ result.effort }} · 风险密度
         {{ density(result.risk_density) }} · 判定阈值
         {{ number(result.threshold) }}
@@ -303,5 +416,45 @@ fieldset label {
   display: flex;
   gap: 12px;
   margin-top: 16px;
+}
+.batch-choice {
+  margin: 16px 0;
+}
+.batch-choice label {
+  display: block;
+  margin: 8px 0;
+}
+.hint {
+  color: #666;
+  font-size: 12px;
+}
+.level-help {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border: 1px solid #888;
+  border-radius: 50%;
+  font-size: 12px;
+  color: #555;
+  cursor: help;
+}
+.level-help .tip {
+  visibility: hidden;
+  position: absolute;
+  left: 24px;
+  top: -8px;
+  width: 300px;
+  padding: 8px;
+  background: #1f2937;
+  color: #f9fafb;
+  font-size: 12px;
+  border-radius: 4px;
+  z-index: 10;
+}
+.level-help:hover .tip {
+  visibility: visible;
 }
 </style>

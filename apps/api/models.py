@@ -11,6 +11,20 @@ from packages.modeling.service import ModelService
 router = APIRouter(prefix="/api/v1", tags=["models"])
 
 
+class CleaningBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    deduplicate: bool = True
+    missing_policy: Literal["drop"] = "drop"
+    outlier_percentile: float | None = Field(default=None, gt=0, lt=50)
+
+
+class SelectorBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    algorithm: Literal["none", "correlation", "selectkbest_f", "selectkbest_mi", "rfe"] = "none"
+    k: int | None = Field(default=None, ge=2, le=12)
+    correlation_threshold: float | None = Field(default=None, gt=0, le=1)
+
+
 class ModelBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
     dataset_id: UUID
@@ -19,6 +33,8 @@ class ModelBody(BaseModel):
     seed: int = Field(default=42, strict=True, ge=0, le=2**31 - 1)
     features: list[str] | None = None
     forms: dict[str, Literal["raw", "log1p", "standardize"]] | None = None
+    cleaning: CleaningBody | None = None
+    selector: SelectorBody | None = None
     reuse_from: UUID | None = None
     reuse_policy: Literal["auto"] | None = None
 
@@ -100,3 +116,18 @@ def listing(
 @router.post("/model-runs/{run_id:uuid}/publish")
 def publish(run_id: UUID, request: Request, user=Depends(current_user)):
     return service(request).release(user, str(run_id))
+
+
+@router.get("/model-runs/{run_id:uuid}/evaluation")
+def evaluation(run_id: UUID, request: Request, user=Depends(current_user)):
+    return service(request).evaluation(str(run_id))
+
+
+@router.get("/model-runs/{run_id:uuid}/consistency")
+def consistency(
+    run_id: UUID,
+    other: UUID,
+    request: Request,
+    user=Depends(current_user),
+):
+    return service(request).consistency(str(run_id), str(other))

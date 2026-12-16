@@ -19,7 +19,7 @@ from sklearn.preprocessing import StandardScaler
 from packages.mining import public_assets as assets
 from packages.mining import research_dataset as research
 from packages.mining.source_evidence import content_hash
-from packages.modeling import metrics, policy, pool
+from packages.modeling import feature_selection, metrics, policy, pool
 from packages.modeling.policy import ModelError, provenance
 
 
@@ -83,6 +83,89 @@ def feature_matrix(partitions, features, forms):
                 x[:, j] = column
         matrices[p] = x
     return matrices, stats
+
+
+def apply_cleaning(partitions, spec):
+    """数据清洗环节（反馈口径）：去重/缺失行丢弃逐分区计数；离群截断界只在训练分区拟合。"""
+    rows_before = {p: len(d["y"]) for p, d in partitions.items()}
+    dropped = {p: {"deduplicated": 0, "missing": 0} for p in partitions}
+    for p, d in partitions.items():
+        if spec["deduplicate"]:
+            keep, seen = [], set()
+            for i, identity in enumerate(d["identities"]):
+                if identity in seen:
+                    dropped[p]["deduplicated"] += 1
+                else:
+                    seen.add(identity)
+                    keep.append(i)
+            keep = np.array(keep, dtype=int)
+        else:
+            keep = np.arange(len(d["y"]))
+        finite = np.isfinite(d["x"]).all(axis=1)
+        dropped[p]["missing"] += int((~finite).sum())
+        keep = keep[finite[keep]]
+        for key in ("x", "y", "events", "identities"):
+            d[key] = d[key][keep]
+        d["rows"] = [d["rows"][i] for i in keep]
+        d["effort"] = d["x"][:, 0] + d["x"][:, 1]
+    bounds = None
+    if spec["outlier_percentile"] is not None:
+        clip = spec["outlier_percentile"]
+        train_x = partitions["train"]["x"]
+        bounds = {
+            "lower": np.percentile(train_x, clip, axis=0).tolist(),
+            "upper": np.percentile(train_x, 100 - clip, axis=0).tolist(),
+        }
+        for p, d in partitions.items():
+            d["x"] = np.clip(d["x"], bounds["lower"], bounds["upper"])
+            d["effort"] = d["x"][:, 0] + d["x"][:, 1]
+    return {
+        "spec": spec,
+        "rows_before": rows_before,
+        "rows_after": {p: len(d["y"]) for p, d in partitions.items()},
+        "dropped": dropped,
+        "outlier_bounds": bounds,
+        "note": "outlier_clip_fitted_on_train_only_applied_to_all_partitions",
+    }
+
+
+def feature_importance(estimator, features):
+    """主要影响因素的口径（反馈）：LR 用标准化系数，RF 用不纯度下降（MDI），按 |值| 降序。"""
+    if hasattr(estimator, "coef_"):
+        values = np.asarray(estimator.coef_).reshape(-1)
+        method = "standardized_logistic_coefficient"
+    elif hasattr(estimator, "feature_importances_"):
+        values = np.asarray(estimator.feature_importances_)
+        method = "mean_decrease_impurity"
+    else:
+        method, values = "unavailable", np.zeros(len(features))
+    order = sorted(features, key=lambda n: abs(values[features.index(n)]), reverse=True)
+    return {
+        "method": method,
+        "values": {name: float(values[features.index(name)]) for name in features},
+        "ranked": order,
+        "disclaimer": "因素贡献是模型权重/不纯度的相关性排序结果，不代表缺陷的因果根因。",
+    }
+
+
+def distribution_of(partitions, features):
+    """各分区分布（反馈口径：复训练前可见）；均值/标准差基于最终特征矩阵。"""
+    return {
+        p: {
+            "rows": len(d["y"]),
+            "classes": {"clean": int((d["y"] == 0).sum()), "buggy": int((d["y"] == 1).sum())},
+            "feature_stats": {
+                name: {
+                    "mean": float(d["x"][:, i].mean()),
+                    "std": float(d["x"][:, i].std(ddof=0)),
+                }
+                for i, name in enumerate(features)
+            },
+            "first_event": int(d["events"][0]) if len(d["events"]) else None,
+            "last_event": int(d["events"][-1]) if len(d["events"]) else None,
+        }
+        for p, d in partitions.items()
+    }
 
 
 def calibration_split(events, labels):
@@ -182,9 +265,24 @@ def run(directory, request, stage=lambda _: None):
     forms = request.get("forms") or {
         name: policy.DEFAULT_FORMS[request["plugin"]] for name in features
     }
+    cleaning_report = apply_cleaning(
+        partitions, policy.cleaning_valid(request.get("cleaning"))
+    )
     matrices, stats = feature_matrix(partitions, features, forms)
     for p, d in partitions.items():
         d["x"] = matrices[p]
+    selector_spec = policy.selector_valid(request.get("selector"))
+    kept, selection_report = feature_selection.select(
+        selector_spec, partitions["train"]["x"], partitions["train"]["y"], features
+    )
+    if kept != features:
+        keep_index = [features.index(name) for name in kept]
+        for p, d in partitions.items():
+            d["x"] = d["x"][:, keep_index]
+        stats = {name: stats[name] for name in kept if name in stats}
+        features, forms = kept, {name: forms[name] for name in kept}
+        # 特征合同以选择后的子集为准：复用契约与报告请求字段都反映最终合同。
+        request = {**request, "features": kept, "forms": forms}
     reuse_estimator = load_reuse_estimator(directory, request)
     model, calibrator, threshold, calibration_partition, first, second = fit_model(
         partitions,
@@ -254,12 +352,35 @@ def run(directory, request, stage=lambda _: None):
         )
     if request.get("reuse_auto_miss"):
         limitations.append("pool_auto_match_none_trained_from_scratch")
+    tree_text = None
+    if request["plugin"] == "rf":
+        from sklearn.tree import export_text
+
+        tree_text = export_text(
+            model.estimators_[0], feature_names=features, max_depth=4
+        )
     report = {
         "provenance": provenance(),
         "request": request,
         "features": features,
         "forms": forms,
         "standardization": stats,
+        "cleaning": cleaning_report,
+        "selection": selection_report,
+        "importance": feature_importance(model, features),
+        "distribution": distribution_of(partitions, features),
+        "level_definition": {
+            "high": "probability >= threshold",
+            "medium": "threshold / 2 <= probability < threshold",
+            "low": "probability < threshold / 2",
+            "threshold_source": (
+                "validation_second_half_f1_maximization"
+                if calibration_partition == "validation"
+                else "train_internal_second_half_f1_maximization"
+            ),
+            "note": "超过阈值是研究口径的风险分级，不构成缺陷证明。",
+        },
+        **({"tree": {"format": "sklearn_export_text_max_depth_4", "text": tree_text}} if tree_text else {}),
         "threshold": threshold,
         "calibration": {
             "method": f"{calibration_partition}-chronological-sigmoid-logit-v1",

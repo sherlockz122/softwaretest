@@ -7,11 +7,20 @@ import shutil
 import subprocess
 import sys
 import time
+from collections import defaultdict
 from datetime import timedelta
 from uuid import UUID, uuid4
 
+import numpy as np
 import psutil
 import skops.io as sio
+from sklearn.metrics import (
+    auc,
+    average_precision_score,
+    cohen_kappa_score,
+    precision_recall_curve,
+    roc_curve,
+)
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -146,6 +155,8 @@ class ModelService:
         } | policy.feature_plan(
             request["plugin"], request.get("features"), request.get("forms")
         )
+        request["cleaning"] = policy.cleaning_valid(request.get("cleaning"))
+        request["selector"] = policy.selector_valid(request.get("selector"))
         scope = user.id + ":model.train"
 
         def replay(db):
@@ -605,9 +616,9 @@ class ModelService:
                 process.wait(timeout=10)
 
     @staticmethod
-    def visible(run, task):
+    def visible(run, task, sequence=None):
         ready = run.output_json is not None and task.status == "succeeded"
-        return {
+        result = {
             "id": run.id,
             "dataset_id": run.dataset_id,
             "plugin": run.plugin,
@@ -620,19 +631,40 @@ class ModelService:
             "created_at": run.created_at.isoformat() + "Z",
             "manifest_hash": run.output_json["content_hash"] if ready else None,
         }
+        # 反馈口径：历史模型编号有意义，按插件各自递增（LR-001、RF-001……）。
+        if sequence is None:
+            result["display_number"] = None
+        else:
+            result["display_number"] = f"{run.plugin.upper()}-{sequence:03d}"
+        return result
+
+    @staticmethod
+    def _sequence(db, run):
+        return db.scalar(
+            select(func.count())
+            .select_from(ModelRun)
+            .where(
+                ModelRun.plugin == run.plugin,
+                (ModelRun.created_at, ModelRun.id) <= (run.created_at, run.id),
+            )
+        )
 
     def listing(self, page=1, page_size=20):
         with Session(self.engine) as db:
             total = db.scalar(select(func.count()).select_from(ModelRun))
+            sequence = func.row_number().over(
+                partition_by=ModelRun.plugin,
+                order_by=(ModelRun.created_at, ModelRun.id),
+            )
             rows = db.execute(
-                select(ModelRun, AsyncTask)
+                select(ModelRun, AsyncTask, sequence.label("seq"))
                 .join(AsyncTask, ModelRun.latest_task_id == AsyncTask.id)
                 .order_by(ModelRun.created_at.desc(), ModelRun.id)
                 .offset((page - 1) * page_size)
                 .limit(page_size)
             ).all()
             return {
-                "items": [self.visible(r, t) for r, t in rows],
+                "items": [self.visible(r, t, s) for r, t, s in rows],
                 "plugins": policy.PLUGINS,
                 "production_models": [],
                 "total": total,
@@ -645,7 +677,9 @@ class ModelService:
             run = db.get(ModelRun, run_id)
             if not run:
                 raise ModelError("MODEL_NOT_FOUND", 404)
-            result = self.visible(run, db.get(AsyncTask, run.latest_task_id))
+            result = self.visible(
+                run, db.get(AsyncTask, run.latest_task_id), self._sequence(db, run)
+            )
             result.update(
                 snapshot=run.snapshot_json,
                 report=run.metrics_json if result["registered"] else None,
@@ -691,6 +725,118 @@ class ModelService:
 
     def download(self, run_id, kind):
         return self.artifact(run_id, kind)[0]
+
+    @staticmethod
+    def _downsample(values, limit=200):
+        values = np.asarray(values, dtype=float)
+        if len(values) <= limit:
+            return values.tolist()
+        index = np.linspace(0, len(values) - 1, limit, dtype=int)
+        return values[index].tolist()
+
+    def evaluation(self, run_id):
+        """评估环节（反馈口径：与预测分开，比较模型效果用）：曲线由 probabilities.csv 重算。"""
+        path, record, report = self.artifact(run_id, "probabilities.csv")
+        labels, probs = defaultdict(list), defaultdict(list)
+        with path.open(encoding="utf-8", newline="") as stream:
+            for row in csv.DictReader(stream):
+                labels[row["partition"]].append(int(row["label"]))
+                probs[row["partition"]].append(float(row["probability"]))
+        curves = {}
+        for partition, y in labels.items():
+            y, s = np.asarray(y), np.asarray(probs[partition])
+            if len(np.unique(y)) < 2:
+                curves[partition] = None
+                continue
+            fpr, tpr, _ = roc_curve(y, s)
+            precision, recall, _ = precision_recall_curve(y, s)
+            curves[partition] = {
+                "auc_roc": float(auc(fpr, tpr)),
+                "auc_pr": float(average_precision_score(y, s)),
+                "roc": {"fpr": self._downsample(fpr), "tpr": self._downsample(tpr)},
+                "pr": {
+                    "precision": self._downsample(precision[::-1]),
+                    "recall": self._downsample(recall[::-1]),
+                },
+                "rows": int(len(y)),
+            }
+        return {
+            "threshold": report.get("threshold"),
+            "level_definition": report.get("level_definition"),
+            "metrics": report.get("metrics"),
+            "baseline": report.get("baseline"),
+            "importance": report.get("importance"),
+            "distribution": report.get("distribution"),
+            "cleaning": report.get("cleaning"),
+            "selection": report.get("selection"),
+            "tree": report.get("tree"),
+            "curves": curves,
+            "disclaimer": "评估口径与研究训练口径一致；candidate_release 未接入，评估仅用于模型间比较。",
+        }
+
+    def consistency(self, left_id, right_id):
+        """多模型结论一致性（反馈口径：模型间不一致时的选择策略）。
+
+        本项目没有 LLM 通道（研究模型为 LR/RF）；多模型不一致采用保守策略：
+        任一模型判高风险即按高风险安排审查（宁可多审不漏），队列页可按多数
+        策略切换。本接口给出两模型在同一样本上的交叉判定与一致性统计。
+        """
+        if left_id == right_id:
+            raise ModelError("MODEL_INVALID_INPUT")
+        rows = {}
+        for run_id in (left_id, right_id):
+            path, _, report = self.artifact(run_id, "probabilities.csv")
+            threshold = report["threshold"]
+            rows[run_id] = {}
+            with path.open(encoding="utf-8", newline="") as stream:
+                for row in csv.DictReader(stream):
+                    key = (row["partition"], row["canonical_repository"], row["commit_id"])
+                    rows[run_id][key] = (
+                        int(row["label"]),
+                        float(row["probability"]) >= threshold,
+                    )
+        common = sorted(set(rows[left_id]) & set(rows[right_id]))
+        if len(common) < 2:
+            raise ModelError("MODEL_CONSISTENCY_INSUFFICIENT", 409)
+        left_high = [rows[left_id][k][1] for k in common]
+        right_high = [rows[right_id][k][1] for k in common]
+        labels = [rows[left_id][k][0] for k in common]
+        return {
+            "left": left_id,
+            "right": right_id,
+            "common_rows": len(common),
+            "agree": int(sum(a == b for a, b in zip(left_high, right_high, strict=True))),
+            "both_high": int(sum(a and b for a, b in zip(left_high, right_high, strict=True))),
+            "both_low": int(
+                sum(not a and not b for a, b in zip(left_high, right_high, strict=True))
+            ),
+            "left_only_high": int(
+                sum(a and not b for a, b in zip(left_high, right_high, strict=True))
+            ),
+            "right_only_high": int(
+                sum(not a and b for a, b in zip(left_high, right_high, strict=True))
+            ),
+            "agreement_rate": float(
+                sum(a == b for a, b in zip(left_high, right_high, strict=True)) / len(common)
+            ),
+            "cohen_kappa": float(cohen_kappa_score(left_high, right_high)),
+            "high_precision": {
+                "left": float(
+                    sum(a and bool(y) for a, y in zip(left_high, labels, strict=True))
+                    / max(1, sum(left_high))
+                ),
+                "right": float(
+                    sum(b and bool(y) for b, y in zip(right_high, labels, strict=True))
+                    / max(1, sum(right_high))
+                ),
+            },
+            "strategy": {
+                "default": "conservative_any_high",
+                "explanation": "任一模型判高风险即按高风险安排审查，宁可多审不漏；"
+                "仅用于安排审查顺序，不构成自动合并或拒绝结论。",
+                "alternative": "majority_vote",
+            },
+        }
 
     def risk_items(self, run_id, page=1, page_size=20, partitions=None):
         """历史风险列表：默认只看验证与测试分区，训练分区要显式请求。

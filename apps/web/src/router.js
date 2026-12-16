@@ -10,6 +10,7 @@ import DatasetsPage from "./views/DatasetsPage.vue";
 import DatasetPage from "./views/DatasetPage.vue";
 import ModelsPage from "./views/ModelsPage.vue";
 import ModelPage from "./views/ModelPage.vue";
+import EvaluatePage from "./views/EvaluatePage.vue";
 import ReviewPage from "./views/ReviewPage.vue";
 import RiskPage from "./views/RiskPage.vue";
 export const router = createRouter({
@@ -17,6 +18,7 @@ export const router = createRouter({
   routes: [
     { path: "/models", component: ModelsPage, meta: { auth: true } },
     { path: "/model-runs/:id", component: ModelPage, meta: { auth: true } },
+    { path: "/evaluate", component: EvaluatePage, meta: { auth: true } },
     { path: "/review", component: ReviewPage, meta: { auth: true } },
     { path: "/risk", component: RiskPage, meta: { auth: true } },
     { path: "/datasets", component: DatasetsPage, meta: { auth: true } },

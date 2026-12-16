@@ -108,6 +108,12 @@ test("uncertain training reuses operation key and immutable dataset ID", async (
       arexp: "standardize",
       asexp: "standardize",
     },
+    cleaning: {
+      deduplicate: true,
+      missing_policy: "drop",
+      outlier_percentile: null,
+    },
+    selector: { algorithm: "none" },
   });
   expect(router.currentRoute.value.path).toBe("/model-runs/new");
   wrapper.unmount();
@@ -163,18 +169,22 @@ test("feature choice defaults all checked, plugin switch resets forms only", asy
   const checkboxes = wrapper
     .findAll('input[type="checkbox"]')
     .filter((i) => i.attributes("disabled") === undefined);
-  expect(checkboxes).toHaveLength(12);
-  expect(checkboxes.every((i) => i.element.checked)).toBe(true);
+  // 12 个指标勾选 + 1 个清洗去重勾选
+  expect(checkboxes).toHaveLength(13);
+  expect(checkboxes.slice(0, 12).every((i) => i.element.checked)).toBe(true);
   const selects = wrapper.findAll("select");
-  // 训练表单里第 0 个是数据集、第 1 个是模型；其余 12 个是每个特征的形式
-  const featureSelects = selects.slice(2);
+  // 训练表单里第 0 个是数据集、第 1 个是模型；2~13 是每个特征的形式，之后是特征选择算法
+  const featureSelects = selects.slice(2, 14);
   expect(featureSelects).toHaveLength(12);
   expect(featureSelects.every((s) => s.element.value === "standardize")).toBe(
     true,
   );
   await selects[1].setValue("rf");
   await wrapper.findAll("input[type='checkbox']")[0].setValue(false);
-  expect(featureSelects.every((s) => s.element.value === "raw")).toBe(true);
+  // v5 口径：切换插件不再把默认形式改成原始值，全部标准化保持不变
+  expect(featureSelects.every((s) => s.element.value === "standardize")).toBe(
+    true,
+  );
   expect(wrapper.findAll('input[type="checkbox"]')[0].element.checked).toBe(
     false,
   );

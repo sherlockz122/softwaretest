@@ -761,6 +761,16 @@ class DatasetService:
     def download(self, dataset_id, partition):
         if partition not in research.PARTITIONS:
             raise TaskError(422, "DATA_POLICY_INVALID")
+        directory, output = self._artifact_directory(dataset_id)
+        if partition not in output["files"]:
+            # 验证集可选：没切验证分区的数据集没有 validation.csv
+            raise TaskError(404, "DATA_PARTITION_ABSENT")
+        path = assets.safe_path(directory / (partition + ".csv"))
+        if assets.file_digest(path, assets.Budget(seconds=30).check) != output["files"][partition]:
+            raise research.ResearchError("DATA_ARTIFACT_DRIFT")
+        return path
+
+    def _artifact_directory(self, dataset_id):
         with Session(self.engine) as db:
             dataset = db.get(DatasetVersion, dataset_id)
             if not dataset:
@@ -770,9 +780,6 @@ class DatasetService:
                 raise TaskError(409, "DATA_NOT_READY")
             output = dataset.output_json
         assets.verify_seal(output)
-        if partition not in output["files"]:
-            # 验证集可选：没切验证分区的数据集没有 validation.csv
-            raise TaskError(404, "DATA_PARTITION_ABSENT")
         directory = assets.safe_path(
             self.output / str(UUID(dataset_id)) / str(UUID(output["attempt_id"]))
         )
@@ -780,7 +787,85 @@ class DatasetService:
         stored = assets.read_json(directory / "manifest.json", budget.check)
         if stored != output:
             raise research.ResearchError("DATA_ARTIFACT_DRIFT")
-        path = assets.safe_path(directory / (partition + ".csv"))
-        if assets.file_digest(path, budget.check) != output["files"][partition]:
-            raise research.ResearchError("DATA_ARTIFACT_DRIFT")
-        return path
+        return directory, output
+
+    def export_all(self, dataset_id):
+        """总和二维数据集导出（反馈口径）：train/validation/test 全部行合为一张表，
+        加 split 列标明来源分区，列序固定为 CSV_FIELDS。"""
+        directory, output = self._artifact_directory(dataset_id)
+        budget = assets.Budget(seconds=60)
+        target = assets.safe_path(
+            assets.ROOT / "runtime/temp" / f"dataset-export-{uuid4().hex}.csv"
+        )
+        target.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
+        try:
+            with target.open("x", encoding="utf-8", newline="") as stream:
+                writer = csv.DictWriter(stream, fieldnames=("split", *research.CSV_FIELDS))
+                writer.writeheader()
+                for partition in research.PARTITIONS:
+                    if partition not in output["files"]:
+                        continue
+                    path = assets.safe_path(directory / (partition + ".csv"))
+                    budget.check()
+                    if assets.file_digest(path, budget.check) != output["files"][partition]:
+                        raise research.ResearchError("DATA_ARTIFACT_DRIFT")
+                    with path.open(encoding="utf-8", newline="") as source:
+                        for row in csv.DictReader(source):
+                            budget.check()
+                            writer.writerow({"split": partition, **row})
+                stream.flush()
+                os.fsync(stream.fileno())
+        except BaseException:
+            target.unlink(missing_ok=True)
+            raise
+        return target
+
+    def distribution(self, dataset_id):
+        """各分区分布（反馈口径：复训练前可见）。按冻结分区文件计算，不改任何值。"""
+        directory, output = self._artifact_directory(dataset_id)
+        budget = assets.Budget(seconds=60)
+        result = {}
+        for partition in research.PARTITIONS:
+            if partition not in output["files"]:
+                continue
+            path = assets.safe_path(directory / (partition + ".csv"))
+            budget.check()
+            if assets.file_digest(path, budget.check) != output["files"][partition]:
+                raise research.ResearchError("DATA_ARTIFACT_DRIFT")
+            rows, clean, buggy = 0, 0, 0
+            sums = {name: 0.0 for name in research.NUMERIC_FIELDS}
+            squares = {name: 0.0 for name in research.NUMERIC_FIELDS}
+            first_event = last_event = None
+            with path.open(encoding="utf-8", newline="") as stream:
+                for row in csv.DictReader(stream):
+                    budget.check()
+                    rows += 1
+                    event = int(row["event_epoch"])
+                    if first_event is None:
+                        first_event = event
+                    last_event = event
+                    label = int(row["label"])
+                    clean += label == 0
+                    buggy += label == 1
+                    for name in research.NUMERIC_FIELDS:
+                        value = float(row[name])
+                        sums[name] += value
+                        squares[name] += value * value
+            result[partition] = {
+                "rows": rows,
+                "classes": {"clean": clean, "buggy": buggy},
+                "first_event": first_event,
+                "last_event": last_event,
+                "feature_stats": {
+                    name: {
+                        "mean": round(sums[name] / rows, 9),
+                        "std": round(
+                            max(squares[name] / rows - (sums[name] / rows) ** 2, 0.0) ** 0.5,
+                            9,
+                        ),
+                    }
+                    for name in research.NUMERIC_FIELDS
+                },
+            }
+        result["note"] = "按冻结分区文件计算；清洗与特征选择发生在训练请求内，不改变数据集本身。"
+        return result

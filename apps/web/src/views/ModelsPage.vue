@@ -72,23 +72,40 @@ const matchingPool = computed(() =>
 );
 const keys = operationKeys();
 const modelNames = { lr: "逻辑回归", rf: "随机森林" };
+const selectorNames = {
+  none: "不选择（使用全部指标）",
+  correlation: "相关性分析（与标签相关度排序 + 共线性剔除）",
+  selectkbest_f: "单变量检验（SelectKBest·ANOVA F）",
+  selectkbest_mi: "单变量检验（SelectKBest·互信息）",
+  rfe: "递归特征消除（RFE·逻辑回归核）",
+};
 const featureList = Object.keys(datasetFeatureNames);
 const chosen = ref(new Set(featureList));
 const forms = reactive({});
+// v5 口径：预处理默认全部标准化，不再按模型分叉；逐指标覆盖保留为高级选项。
 function defaultForm() {
-  return plugin.value === "lr" ? "standardize" : "raw";
+  return "standardize";
 }
 function resetForms() {
   for (const name of featureList) forms[name] = defaultForm();
 }
 resetForms();
 watch(plugin, resetForms);
+function allStandardize() {
+  for (const name of featureList) forms[name] = "standardize";
+}
 function toggleFeature(name) {
   const next = new Set(chosen.value);
   if (next.has(name)) next.delete(name);
   else next.add(name);
   chosen.value = next;
 }
+// 数据清洗与特征选择（反馈口径：可选环节；界与选择只在训练分区拟合）
+const cleaningDedup = ref(true);
+const cleaningOutlier = ref("");
+const selectorAlgo = ref("none");
+const selectorK = ref(6);
+const selectorThreshold = ref(0.9);
 const canCreate = computed(() =>
   ["Member", "Admin"].includes(client.state.user?.role),
 );
@@ -137,6 +154,23 @@ async function create() {
           },
     features: selected,
     forms: Object.fromEntries(selected.map((name) => [name, forms[name]])),
+    cleaning: {
+      deduplicate: cleaningDedup.value,
+      missing_policy: "drop",
+      outlier_percentile: cleaningOutlier.value
+        ? Number(cleaningOutlier.value)
+        : null,
+    },
+    selector:
+      selectorAlgo.value === "none"
+        ? { algorithm: "none" }
+        : selectorAlgo.value === "correlation"
+          ? {
+              algorithm: "correlation",
+              k: Number(selectorK.value),
+              correlation_threshold: Number(selectorThreshold.value),
+            }
+          : { algorithm: selectorAlgo.value, k: Number(selectorK.value) },
   };
   if (reuseMode.value === "entry" && reuseEntry.value)
     body.reuse_from = reuseEntry.value;
@@ -301,7 +335,10 @@ async function create() {
       <fieldset class="feature-choice">
         <legend>用哪些指标、以什么形式</legend>
         <p>
-          默认全部指标、按模型推荐的形式；取消勾选的指标不参与训练。「取对数」适合偶尔出现超大值的指标，「标准化」的均值和标准差只在训练数据上计算，不会用到验证区和测试区。
+          默认全部指标、全部标准化（均值和标准差只在训练数据上计算，不会用到验证区和测试区）；取消勾选的指标不参与训练。个别指标确实需要保持原始值或取对数时，再单独改该指标的形式。
+          <button type="button" :disabled="creating" @click="allStandardize">
+            一键全部标准化
+          </button>
         </p>
         <div
           class="table-scroll"
@@ -352,6 +389,68 @@ async function create() {
         <p v-if="!canSubmit" class="hint">
           至少要勾选一个指标才能训练。
         </p>
+      </fieldset>
+      <fieldset class="feature-choice">
+        <legend>数据清洗（可选环节，默认开启去重）</legend>
+        <label
+          ><input
+            type="checkbox"
+            v-model="cleaningDedup"
+            :disabled="creating"
+          />按提交身份去重（同一仓库同一提交只保留第一条）</label
+        >
+        <label
+          >离群截断百分位（留空不截断；例如填 1 表示把最极端的 1% 截到界内，界只在训练数据上计算）
+          <input
+            v-model="cleaningOutlier"
+            type="number"
+            min="0.1"
+            max="49.9"
+            step="0.1"
+            :disabled="creating"
+        /></label>
+        <p class="hint">
+          清洗前后各分区行数与剔除计数都会写进训练报告，缺失行按丢弃处理。
+        </p>
+      </fieldset>
+      <fieldset class="feature-choice">
+        <legend>特征选择（可选，按算法而不是手工挑）</legend>
+        <label
+          >算法<select v-model="selectorAlgo" :disabled="creating">
+            <option
+              v-for="(shown, key) in selectorNames"
+              :key="key"
+              :value="key"
+            >
+              {{ shown }}
+            </option>
+          </select></label
+        >
+        <template v-if="selectorAlgo !== 'none'">
+          <label
+            >保留指标个数 k<input
+              v-model.number="selectorK"
+              type="number"
+              min="2"
+              max="12"
+              step="1"
+              required
+              :disabled="creating"
+          /></label>
+          <label v-if="selectorAlgo === 'correlation'"
+            >共线性阈值（两个指标相关超过它就剔除排名靠后的那个）<input
+              v-model.number="selectorThreshold"
+              type="number"
+              min="0.1"
+              max="1"
+              step="0.05"
+              required
+              :disabled="creating"
+          /></label>
+          <p class="hint">
+            选择只在训练分区拟合，剔除原因与分数全部写进训练报告；选出的指标子集就是模型的最终特征合同。
+          </p>
+        </template>
       </fieldset>
       <fieldset class="reuse-choice">
         <legend>模型参数从哪里来</legend>
@@ -441,14 +540,25 @@ async function create() {
         <tbody>
           <tr v-for="row in list.data.value.items" :key="row.id">
             <td>
-              <RouterLink :to="`/model-runs/${row.id}`">{{
-                shortId(row.id)
-              }}</RouterLink>
+              <strong>{{ row.display_number || "—" }}</strong>
+              <span class="hint">
+                <RouterLink :to="`/model-runs/${row.id}`">{{
+                  shortId(row.id)
+                }}</RouterLink>
+              </span>
             </td>
             <td>{{ modelNames[row.plugin] || row.plugin }}</td>
             <td>{{ row.seed }}</td>
             <td>{{ labels[row.status] || row.status }}</td>
-            <td>研究用二分类模型</td>
+            <td>
+              研究用二分类模型
+              <RouterLink
+                v-if="row.registered"
+                :to="`/evaluate?left=${row.id}`"
+                class="hint"
+                >评估</RouterLink
+              >
+            </td>
           </tr>
         </tbody>
       </table>
