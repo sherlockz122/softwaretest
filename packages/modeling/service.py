@@ -123,12 +123,12 @@ def root_request(run, request=None):
         "params": run.params_json,
         "seed": run.seed,
     }
-    # 特征选择与复用语义只在训练请求里出现（不新增数据库列）；旧请求没有这些键，
+    # 特征选择与复用/清洗语义只在训练请求里出现（不新增数据库列）；旧请求没有这些键，
     # 保持原样。
     if request is not None and "features" in request:
         result["features"] = request["features"]
         result["forms"] = request["forms"]
-    for name in ("reuse", "reuse_auto_miss"):
+    for name in ("reuse", "reuse_auto_miss", "cleaning", "selector"):
         if request is not None and name in request:
             result[name] = request[name]
     return result
