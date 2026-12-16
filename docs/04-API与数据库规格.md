@@ -584,3 +584,14 @@ v2 feature_item.input_json 为 SHA、最小 commit 数值输入、message_purpos
 错误码：`DATA_OBSERVATION_SELECTION_INVALID`（422，来源字段、轮次组合或 UUID 不合法）、`DATA_MATURE_SAMPLES_INSUFFICIENT`（任务失败，成熟两类样本不足）、`DATA_FEATURE_COVERAGE_INCOMPLETE`（任务失败，特征轮次不是全历史）。原有的 `DATA_OBSERVATION_TIME_UNVERIFIED`、`DATA_OBSERVATION_INVALID` 继续由成熟度内核给出。
 
 变更记录：`openspec/changes/add-feature-dataset`。OpenAPI 见 [bootstrap-openapi.json](contracts/bootstrap-openapi.json)（已重导出）。
+
+
+## 第三十二阶段反馈批接口（2026-12-16）
+
+训练请求 `POST /api/v1/model-runs` 新增 cleaning（deduplicate/missing_policy/
+outlier_percentile）与 selector（algorithm/k/correlation_threshold）字段（Pydantic
+契约，非法载荷 422）。新增 `GET /datasets/{id}?format=csv&partition=all`（总和二维
+数据集，split 列 + CSV_FIELDS）、`GET /datasets/{id}/distribution`、
+`GET /model-runs/{id}/evaluation`（曲线/重要性/阈值定义/树文本，由工件重算）、
+`GET /model-runs/{id}/consistency?other=`（交叉判定与保守选择策略）。模型列表/详情
+新增 display_number（{plugin}-{seq:03d}）。无新迁移。见 [反馈批报告](reports/2026-12-16-第三十二阶段Sprint3反馈批报告.md)。
