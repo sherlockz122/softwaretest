@@ -6,6 +6,13 @@
   审计不足与覆盖不完整的明确拒绝、自然数据不足的拒绝（真实四步管线夹具）
 """
 
+# === AI 辅助说明 ===
+# 本文件共 7 条测试用例（def 级，不含参数化展开）
+# [AI生成-人工修改]：7 条（AI 生成初稿与断言，经人工审核修正后采纳）
+# [手写]：0 条
+# 使用工具：Claude Code（Claude 系列大模型）
+# 提示词见：prompts/integration_api_01.md（集成类归档）
+
 import os
 from datetime import UTC, datetime, timedelta
 from pathlib import Path

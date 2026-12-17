@@ -1,4 +1,10 @@
-# ruff: noqa: F811
+# === AI 辅助说明 ===
+# 本文件共 10 条测试用例（def 级，不含参数化展开）
+# [AI生成-人工修改]：10 条（AI 生成初稿与断言，经人工审核修正后采纳）
+# [手写]：0 条
+# 使用工具：Claude Code（Claude 系列大模型）
+# 提示词见：prompts/integration_api_01.md（集成类归档）
+
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from threading import Event
