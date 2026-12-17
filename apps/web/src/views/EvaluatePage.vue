@@ -296,8 +296,10 @@ function updateRight() {
         </p>
         <p class="hint">
           {{ consistency.data.value.strategy.explanation }}（可切换策略：
-          {{ consistency.data.value.strategy.alternative }}）。本项目没有大模型通道，
-          研究模型为逻辑回归与随机森林，不一致选择策略以保守口径落地。
+          {{ consistency.data.value.strategy.alternative }}）。本项目融合 LLM 通道
+          （预测页 LLM 对比入口）；自训模型（逻辑回归/随机森林）之间的不一致
+          按保守口径落地，LLM 结论与自训模型结论在预测页并列展示、不一致时
+          同样按保守口径安排审查顺序。
         </p>
       </fieldset>
     </template>
