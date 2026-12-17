@@ -142,7 +142,10 @@ async function download(partition) {
     const link = document.createElement("a");
     link.href = url;
     link.download = `${route.params.id}-${partition}.csv`;
+    // 必须挂到文档里再点击，headless 浏览器才触发下载事件
+    document.body.appendChild(link);
     link.click();
+    link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 0);
   } catch (error) {
     downloadError.value = error;
