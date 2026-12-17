@@ -6,6 +6,7 @@ import os
 import shutil
 import subprocess
 import sys
+import threading
 import time
 from collections import defaultdict
 from datetime import timedelta
@@ -107,6 +108,34 @@ def risk_page(rows, page, page_size, threshold, partitions):
         "threshold": threshold,
         "in_sample": "train" in partitions,
     }
+
+
+class _RiskCache:
+    """风险列表进程级缓存（NFR-03 优化）：键含已校验工件的 sha256，
+    工件变更自动失效；TTL 与条目数有界，命中不再重复解析大 CSV。"""
+
+    def __init__(self, ttl=60.0, capacity=8):
+        self.ttl, self.capacity, self.lock = ttl, capacity, threading.Lock()
+        self.entries = {}
+
+    def get(self, run_id, sha256, path, chosen):
+        key = (run_id, sha256, chosen)
+        now = time.monotonic()
+        with self.lock:
+            entry = self.entries.get(key)
+            if entry and entry[0] > now:
+                return entry[1]
+        with path.open(encoding="utf-8", newline="") as stream:
+            rows = risk_rows(csv.DictReader(stream), chosen)
+        with self.lock:
+            self.entries[key] = (now + self.ttl, rows)
+            if len(self.entries) > self.capacity:
+                oldest = min(self.entries, key=lambda k: self.entries[k][0])
+                self.entries.pop(oldest, None)
+        return rows
+
+
+_risk_cache = _RiskCache()
 
 
 def task_request(payload):
@@ -858,8 +887,7 @@ class ModelService:
             raise ModelError("MODEL_INVALID_INPUT")
         if record.size > RISK_BYTE_LIMIT:
             raise ModelError("MODEL_RISK_LIST_LIMIT", 413)
-        with path.open(encoding="utf-8", newline="") as stream:
-            rows = risk_rows(csv.DictReader(stream), chosen)
+        rows = _risk_cache.get(run_id, record.sha256, path, chosen)
         return risk_page(rows, page, page_size, report.get("threshold"), chosen)
 
     def release(self, user, run_id):
