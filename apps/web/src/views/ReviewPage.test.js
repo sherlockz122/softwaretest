@@ -245,7 +245,7 @@ test("fix references panel uses the same candidate as the prediction", async () 
   expect(panelCall[0]).toContain("sha=feature%2Fx");
   expect(panelCall[0]).toContain("/repositories/repo-1/fix-recommendations");
   expect(wrapper.text()).toContain("同类修复参考");
-  expect(wrapper.text()).toContain("不是对当前缺陷的根因结论");
+  expect(wrapper.text()).toContain("不代表这次的问题和它们一样");
   expect(wrapper.text()).toContain("目标提交：ffffffff");
   wrapper.unmount();
 });

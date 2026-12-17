@@ -502,10 +502,7 @@ test("repository source picks rounds and submits observation body", async () => 
   expect(wrapper.text()).toContain("选哪个仓库");
   await wrapper.findAll("select")[1].setValue("repo-1");
   await flushPromises();
-  await wrapper.findAll("select")[2].setValue("feat-1");
-  const checkbox = wrapper.find('input[type="checkbox"][value="szz-1"]');
-  checkbox.element.checked = true;
-  await checkbox.trigger("change");
+  // 选中仓库后，全历史的特征轮次和最近一次追溯结果会自动选好
   await wrapper.get("form").trigger("submit");
   await flushPromises();
   expect(posts[0]).toMatchObject({

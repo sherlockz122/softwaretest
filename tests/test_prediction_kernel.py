@@ -219,8 +219,19 @@ def test_result_risk_levels_effort_and_missing(monkeypatch):
     assert service._result(bundle, dict(values), {}, candidate)["risk_level"] == "low"
     missing = dict(values)
     missing["NDEV"] = None
+    # 默认允许近似：缺的特征用训练均值补齐并在结果里标出，不再直接拒绝
+    approximate = service._result(
+        bundle, missing, {"NDEV": "ancestor_time_inversion"}, candidate
+    )
+    assert approximate["explanation"]["approximate"] is True
+    assert approximate["explanation"]["imputed"] == ["ndev"]
+    assert approximate["reasons"]["NDEV"] == "ancestor_time_inversion"
+    # 显式关闭近似时按原契约拒绝
     with pytest.raises(PredictionError) as failure:
-        service._result(bundle, missing, {"NDEV": "ancestor_time_inversion"}, candidate)
+        service._result(
+            bundle, missing, {"NDEV": "ancestor_time_inversion"}, candidate,
+            allow_approximate=False,
+        )
     assert failure.value.code == "PRED_FEATURE_UNAVAILABLE"
     assert "NDEV" in failure.value.reason and "ancestor_time_inversion" in failure.value.reason
 
@@ -237,6 +248,7 @@ def test_single_response_contract_shape():
     )
     point = SimpleNamespace(model_run_id="m-1", feature_version=FEATURE_VERSION)
     response = PredictionService._single_response(row, point)
+    # 契约含近似模式字段（feature/model-prediction 合入后）：approximate/imputed
     assert set(response) == {
         "prediction_id",
         "model_run_id",
@@ -248,12 +260,15 @@ def test_single_response_contract_shape():
         "threshold",
         "feature_version",
         "top_factors",
+        "approximate",
+        "imputed",
         "limitations",
     }
     assert response["prediction_id"] == "p-1"
     assert response["calibration"] == CALIBRATION
     assert len(response["top_factors"]) == 5
     assert response["limitations"] == [DISCLAIMER]
+    assert response["approximate"] is False and response["imputed"] == []
 
 
 def test_queue_item_shape():

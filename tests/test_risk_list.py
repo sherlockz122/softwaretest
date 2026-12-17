@@ -79,10 +79,11 @@ def test_页大小上限与非法页码():
         risk_page(rows, 0, 10, 0.5, ("test",))
 
 
-def test_超过行数上限明确报错而不是截断():
+def test_超过行数上限截断并标注():
     stream = reader([row("test", f"{i:040d}", i, 0, 0.1) for i in range(3)])
-    with pytest.raises(ModelError, match="MODEL_RISK_LIST_LIMIT"):
-        risk_rows(stream, ("test",), limit=2)
+    rows = risk_rows(stream, ("test",), limit=2)
+    assert len(rows) == 2
+    assert rows.truncated is True
 
 
 def test_表头不一致视为工件漂移():

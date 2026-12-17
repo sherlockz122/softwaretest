@@ -22,6 +22,15 @@ x-app-env: &app-env
   DG_REPOSITORY_TIMEOUT_SECONDS: ${DG_REPOSITORY_TIMEOUT_SECONDS:-900}
   DG_REPOSITORY_PARSE_TIMEOUT_SECONDS: ${DG_REPOSITORY_PARSE_TIMEOUT_SECONDS:-1800}
   DG_PRESET_REGISTRATION_MODE: ${DG_PRESET_REGISTRATION_MODE:-startup}
+  DG_LLM_API_KEY: ${DG_LLM_API_KEY:-}
+  DG_LLM_BASE_URL: ${DG_LLM_BASE_URL:-https://api.deepseek.com}
+  DG_LLM_MODEL: ${DG_LLM_MODEL:-deepseek-chat}
+  DG_LLM_TIMEOUT_SECONDS: ${DG_LLM_TIMEOUT_SECONDS:-45}
+  DG_OLLAMA_BASE_URL: ${DG_OLLAMA_BASE_URL:-http://host.docker.internal:11434/v1}
+  DG_OLLAMA_MODEL: ${DG_OLLAMA_MODEL:-qwen2.5:7b}
+  DG_LLM_CUSTOM_BASE_URL: ${DG_LLM_CUSTOM_BASE_URL:-}
+  DG_LLM_CUSTOM_MODEL: ${DG_LLM_CUSTOM_MODEL:-}
+  DG_LLM_CUSTOM_API_KEY: ${DG_LLM_CUSTOM_API_KEY:-}
 services:
   model-init:
     profiles: ["full", "worker"]
@@ -49,6 +58,7 @@ services:
     logging: *logging
   mysql:
     image: mysql:8.4@sha256:6ea90827b1100f8f2ae306a539f86d2c264a26ed435a2a9f75551dd5c3aeb242
+    restart: unless-stopped
     environment:
       MYSQL_DATABASE: ${DG_MYSQL_DATABASE:-defectguard}
       MYSQL_USER: ${DG_MYSQL_USER:-defectguard}
@@ -66,6 +76,7 @@ services:
     logging: *logging
   redis:
     image: redis:7.4-alpine@sha256:858f009f9709ce576febc734aa78b8f6d624b82571f9ddb6bda4377c833b3499
+    restart: unless-stopped
     environment:
       REDIS_PASSWORD: ${DG_REDIS_PASSWORD:?Set DG_REDIS_PASSWORD in .env}
     command: ["sh", "-c", "exec redis-server --requirepass \"$$REDIS_PASSWORD\" --appendonly yes --maxmemory 128mb --maxmemory-policy noeviction"]
@@ -80,6 +91,7 @@ services:
   api:
     profiles: ["full"]
     image: defectguard-app:stage2
+    restart: unless-stopped
     build:
       context: .
       dockerfile: deploy/Dockerfile.app
@@ -109,6 +121,7 @@ services:
   worker:
     profiles: ["full", "worker"]
     image: defectguard-app:stage2
+    restart: unless-stopped
     build:
       context: .
       dockerfile: deploy/Dockerfile.app
@@ -137,6 +150,7 @@ services:
   scheduler:
     profiles: ["full", "worker"]
     image: defectguard-app:stage2
+    restart: unless-stopped
     build:
       context: .
       dockerfile: deploy/Dockerfile.app
@@ -174,6 +188,7 @@ services:
   web:
     profiles: ["full"]
     image: defectguard-web:stage2
+    restart: unless-stopped
     build:
       context: .
       dockerfile: deploy/Dockerfile.web
