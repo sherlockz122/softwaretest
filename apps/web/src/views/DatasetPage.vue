@@ -76,13 +76,17 @@ watch([filterPartition, filterLabel], () => {
   data.load(route.params.id);
 });
 const timer = setInterval(() => {
-  if (
-    !document.hidden &&
-    !data.loading.value &&
-    !client.state.busy &&
-    !data.data.value?.ready
-  )
+  if (document.hidden) return;
+  if (!data.loading.value && !client.state.busy && !data.data.value?.ready)
     data.load(route.params.id);
+  // 分布要在数据集 ready 后才可查：进入页面时若还在生成，就随定时器补拉。
+  if (
+    data.data.value?.ready &&
+    !distribution.loading.value &&
+    !client.state.busy &&
+    !Object.keys(distribution.data.value || {}).some((p) => p !== "note")
+  )
+    distribution.load(route.params.id);
 }, 3000);
 onUnmounted(() => clearInterval(timer));
 function paginate(delta) {
