@@ -245,7 +245,7 @@ async function download(partition) {
           </button>
         </p>
         <fieldset
-          v-if="distributionRows.length"
+          v-if="Object.keys(distributionRows).length"
           class="distribution"
         >
           <legend>各分区分布（复训练前先看这里）</legend>
