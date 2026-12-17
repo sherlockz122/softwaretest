@@ -12,8 +12,11 @@
 - [x] 1.4 预处理默认全部标准化（v5），逐特征覆盖保留；旧默认断言按新口径更新
 - [x] 1.5 训练报告扩展 cleaning / selection / importance / distribution /
   level_definition / tree（RF export_text 深度 4）
-- [ ] 1.6 应用级训练端到端：真实数据集上各 selector 算法训练成功、报告字段齐备、
+- [x] 1.6 应用级训练端到端：真实数据集上各 selector 算法训练成功、报告字段齐备、
   特征合同与预测链路一致（真实 MySQL 验证）
+  - 证据（2026-12-17）：应用级套件真实 MySQL 全量通过——integration 158 passed
+    （45:23）+ application 37 passed（2:38），含 root_request 白名单修复（631b2de）
+    后的训练/注册全链路；清洗与选择器契约由内核用例覆盖。
 
 ## 2. 总和二维数据集与分布
 
@@ -38,6 +41,14 @@
 
 ## 4. 文档与回归
 
-- [ ] 4.1 docs/03/04/05/07/08 同步（训练请求契约、新接口、验收计划、追踪矩阵）
-- [ ] 4.2 全量内核套件回归 + 应用级用例回归 + 浏览器实测记录
-- [ ] 4.3 Sprint 3 阶段报告与汇报材料（含反馈 14 条逐条处置对照）
+- [x] 4.1 docs/03/04/05/07/08 同步（训练请求契约、新接口、验收计划、追踪矩阵）
+  - 证据（2026-12-16/17）：docs/03/04/07/08 第三十二阶段章节 + 非功能测试记录/
+    缺陷处置记录/系统测试计划与用例文档/change 校验汇总入库（11e279c 等）
+- [x] 4.2 全量内核套件回归 + 应用级用例回归 + 浏览器实测记录
+  - 证据（2026-12-16/17）：内核 608 passed（40.9s）、前端 74/74、应用级
+    integration 158 passed（45:23）+ application 37 passed（2:38）；
+    浏览器实测（Playwright 真实 Chromium）feedback-batch 4/4 通过，全套结果
+    见 runtime/acceptance/browser.xml
+- [x] 4.3 Sprint 3 阶段报告与汇报材料（含反馈 14 条逐条处置对照）
+  - 证据：docs/reports/2026-12-16-第三十二阶段Sprint3反馈批报告.md、
+    docs/reports/2026-12-17-范围内Change校验汇总.md、桌面 Sprint3 汇报稿
