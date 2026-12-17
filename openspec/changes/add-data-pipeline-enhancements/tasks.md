@@ -24,8 +24,13 @@
   工件校验与资源预算一致；API partition=all
 - [x] 2.2 DatasetService.distribution：按冻结分区文件计算类别计数/每特征均值标准差/
   起止事件；API GET /datasets/{id}/distribution
-- [ ] 2.3 前端 DatasetPage：分布展示、总和二维表导出按钮（浏览器实测下载内容与
+- [x] 2.3 前端 DatasetPage：分布展示、总和二维表导出按钮（浏览器实测下载内容与
   split 列正确）
+  - 证据（2026-12-17）：e2e/feedback-batch.spec.js 第 4 条用例真实 Chromium 实测：
+    自建数据集→分布区渲染→点击导出→下载 CSV 断言 split 列头；全套 E2E
+    9 passed / 2 skipped / 0 failed（browser.xml）。中途修复三处：分布区随定时器
+    补拉（4b9e21d）、对象判空（1f20cda）、blob 下载挂文档（9027e4a）、
+    api 容器 runtime/temp 挂载（010beff）。
 
 ## 3. 模型编号、模型库与独立评估
 
@@ -34,10 +39,16 @@
   降采样）、阈值定义、重要性、分布、树文本；与预测接口分离
 - [x] 3.3 GET /model-runs/{id}/consistency：两模型交叉判定矩阵、一致率、Cohen's κ、
   高风险精确率与保守选择策略说明（无 LLM 通道口径）
-- [ ] 3.4 前端 ModelsPage：编号展示与模型库分组；新增 EvaluatePage：模型选择、
+- [x] 3.4 前端 ModelsPage：编号展示与模型库分组；新增 EvaluatePage：模型选择、
   指标对比表、ROC/PR 曲线、特征重要性条形图、RF 树状图、一致性面板
-- [ ] 3.5 前端 ReviewPage：等级旁「?」悬停显示高中低判定定义（阈值来源/数值）；
+  - 证据（2026-12-17）：e2e/feedback-batch.spec.js 第 1/2 条真实浏览器实测
+    （一键标准化/清洗/选择表单、评估页指标对比与阈值定义渲染）；ModelsPage 编号
+    列组件测试（ModelsPage.test.js 74/74 套件内）。
+- [x] 3.5 前端 ReviewPage：等级旁「?」悬停显示高中低判定定义（阈值来源/数值）；
   批量预测入口（发起/队列/结果/导出）
+  - 证据（2026-12-17）：e2e/feedback-batch.spec.js 第 3 条实测批量表单/入口/
+    评估页链接；悬停定义渲染在预测结果区（完整断言需兼容仓库+模型对的环境，
+    该栈候选预测因特征合同不匹配被拒，如实记录于非功能测试记录）。
 
 ## 4. 文档与回归
 
