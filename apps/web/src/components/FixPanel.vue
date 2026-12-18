@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref, watch } from "vue";
+import LoadingBlock from "./LoadingBlock.vue";
 import { client } from "../api";
 import { useLatest } from "../latest";
 import { operationKeys, date, shortId } from "../task-tools";
@@ -138,6 +139,11 @@ watch(
       });
   },
 );
+// 轮次编号：按先后顺序，最早的一轮是第 1 轮，最新一轮最大。
+function runNumber(index) {
+  const total = runs.data.value?.total ?? 0;
+  return total - (runsPage.value - 1) * 10 - index;
+}
 function select(run) {
   selectedRun.value = run.root_task_id;
   evidencePage.value = 1;
@@ -254,13 +260,18 @@ async function review(row, status) {
       class="repository-list"
       data-testid="fix-runs"
     >
-      <li v-for="run in runs.data.value.items" :key="run.root_task_id">
-        <p class="task-id">{{ shortId(run.head_sha) || "空历史" }}</p>
+      <li
+        v-for="(run, index) in runs.data.value.items"
+        :key="run.root_task_id"
+      >
+        <p class="task-id">
+          <strong>第 {{ runNumber(index) }} 轮</strong>
+        </p>
         <small
-          >规则版本 {{ label(ruleVersions, run.rule_version) }} · {{
-            run.include_medium ? "中等把握也算" : "只算有把握的"
-          }}
-          · 已检查 {{ run.processed }} / {{ run.total ?? "待扫描" }} 个提交 ·
+          >截至提交 {{ shortId(run.head_sha) || "空历史" }} · 规则版本
+          {{ label(ruleVersions, run.rule_version) }} ·
+          {{ run.include_medium ? "中等把握也算" : "只算有把握的" }} · 已检查
+          {{ run.processed }} / {{ run.total ?? "待扫描" }} 个提交 ·
           {{ date(run.created_at) }}</small
         >
         <button @click="select(run)">
@@ -436,7 +447,7 @@ async function review(row, status) {
           <strong>提交 {{ shortId(detail.sha) }} 改了什么</strong>
           <button @click="closeDetail">关闭</button>
         </div>
-        <p v-if="detail.loading" role="status">正在读取文件变更…</p>
+        <LoadingBlock v-if="detail.loading" text="正在读取文件变更…" :rows="2" />
         <RequestError :error="detail.error" />
         <ul v-if="detail.items.length" class="repository-list">
           <li v-for="file in detail.items" :key="file.ordinal">

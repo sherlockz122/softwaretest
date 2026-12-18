@@ -72,7 +72,7 @@ test("feedback batch: evaluate page compares registered models and renders curve
   // 选择模型 A 后出现指标对比与阈值定义
   await page.getByLabel("模型 A").selectOption({ index: 1 });
   await expect(page.getByText("指标对比（测试分区；评估环节，不是预测结论）")).toBeVisible();
-  await expect(page.getByText(/定义（A）：/)).toBeVisible();
+  await expect(page.getByText(/高中低定义：/)).toBeVisible();
 });
 
 test("feedback batch: review page shows hover definition and batch entry", async ({

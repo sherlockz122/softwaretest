@@ -1,29 +1,15 @@
 <script setup>
-import { computed, onUnmounted, ref, watch } from "vue";
-import { useRoute, useRouter } from "vue-router";
+import { onUnmounted, ref, watch } from "vue";
+import { useRoute } from "vue-router";
 import { client } from "../api";
 import { useLatest } from "../latest";
-import { active, labels, operationKeys } from "../task-tools";
+import { active, labels, shortId } from "../task-tools";
+import { datasetFeatureNames } from "../terms";
 import RequestError from "../components/RequestError.vue";
+import LoadingBlock from "../components/LoadingBlock.vue";
+import TipHint from "../components/TipHint.vue";
 const route = useRoute();
-const router = useRouter();
 const taskId = ref(String(route.query.task || ""));
-const repos = useLatest((signal) =>
-  client.request("/repositories?page=1&page_size=100", { signal }),
-);
-const models = useLatest((signal) =>
-  client.request("/models?page=1&page_size=100", { signal }),
-);
-repos.load(null);
-models.load(null);
-const repositoryId = ref("");
-const modelRunId = ref("");
-const baseRef = ref("");
-const windowDays = ref(90);
-const maxCandidates = ref(30);
-const creating = ref(false);
-const error = ref(null);
-const keys = operationKeys();
 const page = ref(1);
 const level = ref("");
 const oversized = ref("");
@@ -40,12 +26,6 @@ const queue = useLatest((key, signal) => {
     { signal },
   );
 });
-const canCreate = computed(() =>
-  ["Member", "Admin"].includes(client.state.user?.role),
-);
-const registered = computed(() =>
-  (models.data.value?.items || []).filter((row) => row.registered),
-);
 watch(
   [taskId, page, level, oversized],
   () => {
@@ -79,51 +59,39 @@ const explanation = useLatest((id, signal) =>
     signal,
   }),
 );
+// 用任务流水号（T-0001）代替内部哈希：拿 task_id 查一次任务详情。
+const taskInfo = useLatest((id, signal) =>
+  id && id.length === 36
+    ? client.request(`/tasks/${encodeURIComponent(id)}`, { signal })
+    : Promise.resolve(null),
+);
+watch(
+  () => queue.data.value?.task_id,
+  (id) => {
+    if (id) taskInfo.load(id);
+    else taskInfo.clear();
+  },
+);
 const number = (value) => (value == null ? "—" : Number(value).toFixed(4));
 const density = (value) => (value == null ? "—" : Number(value).toFixed(6));
+function featureLabel(name) {
+  return datasetFeatureNames[name] || (name || "").toUpperCase();
+}
 function factorText(factor) {
-  return (
-    (factor.feature || "").toUpperCase() +
-    (factor.direction === "increase" ? "↑" : "↓")
-  );
+  return featureLabel(factor.feature) + (factor.direction === "increase" ? "↑" : "↓");
 }
 function resetFilters() {
   page.value = 1;
   queue.load("queue");
 }
-async function createBatch() {
-  if (creating.value) return;
-  creating.value = true;
-  error.value = null;
-  const body = {
-    repository_id: repositoryId.value,
-    model_run_id: modelRunId.value,
-    base_ref: baseRef.value.trim(),
-    window_days: Number(windowDays.value),
-    max_candidates: Number(maxCandidates.value),
-  };
-  try {
-    const ack = await client.request("/prediction-tasks", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Idempotency-Key": keys.get("batch", body),
-      },
-      body: JSON.stringify(body),
-    });
-    keys.done("batch", body);
-    await router.replace({ path: "/risk", query: { task: ack.prediction_task_id } });
-  } catch (failure) {
-    error.value = failure;
-  } finally {
-    creating.value = false;
-  }
-}
 </script>
 <template>
   <section>
     <div class="section-heading">
-      <h1>候选变更风险队列</h1>
+      <div>
+        <p class="eyebrow">模型与应用 · 风险队列</p>
+        <h1>候选变更风险队列</h1>
+      </div>
       <button
         :disabled="!taskId || queue.loading.value"
         @click="queue.load('queue')"
@@ -132,88 +100,28 @@ async function createBatch() {
       </button>
     </div>
     <p>
-      队列按概率降序、提交时间升序排列，用于安排审查顺序，不是自动合并或拒绝结论。批量预测最多覆盖 90 天、500 条候选。
+      这个页面用来看合入前评审的结果：单条评审或批量预测发起之后，结果按概率降序、提交时间升序排在这里，用于安排审查顺序，不是自动合并或拒绝结论。批量预测最多覆盖 90 天、500 条候选。
     </p>
     <p>
-      这里的预测结果只看「已注册模型」；训练在
+      发起新的评审或批量预测请到
+      <RouterLink to="/review">合入前评审</RouterLink>。这里的预测结果只看「已注册模型」；训练在
       <RouterLink to="/models">模型研究</RouterLink>
       完成，训练和预测是分开的两件事：训练走任务队列，预测直接读已注册模型的结果，训练排队或中断不会影响这里已有模型的预测。
     </p>
-    <RequestError
-      :error="error || queue.error.value || repos.error.value || models.error.value || explanation.error.value"
-    />
-    <form v-if="canCreate && !taskId" @submit.prevent="createBatch">
-      <label
-        >仓库<select v-model="repositoryId" required :disabled="creating">
-          <option value="">请选择仓库</option>
-          <option
-            v-for="repo in repos.data.value?.items || []"
-            :key="repo.id"
-            :value="repo.id"
-          >
-            {{ repo.url }} · {{ repo.default_branch || "—" }} · {{
-              repo.parse_status || "未解析"
-            }}
-          </option>
-        </select></label
-      >
-      <label
-        >已注册模型<select v-model="modelRunId" required :disabled="creating">
-          <option value="">请选择模型</option>
-          <option
-            v-for="row in registered"
-            :key="row.id"
-            :value="row.id"
-          >
-            {{ row.plugin.toUpperCase() }} · 种子{{ row.seed }} · {{
-              row.id.slice(0, 8)
-            }}
-          </option>
-        </select></label
-      >
-      <label
-        >Base 引用<input
-          v-model="baseRef"
-          maxlength="255"
-          placeholder="例如 main 或 v1.0"
-          required
-          :disabled="creating"
-      /></label>
-      <label
-        >时间窗口（天）<input
-          v-model.number="windowDays"
-          type="number"
-          min="1"
-          max="90"
-          step="1"
-          required
-          :disabled="creating"
-      /></label>
-      <label
-        >候选数量上限<input
-          v-model.number="maxCandidates"
-          type="number"
-          min="1"
-          max="500"
-          step="1"
-          required
-          :disabled="creating"
-      /></label>
-      <button
-        :disabled="creating || !repositoryId || !modelRunId || !baseRef.trim()"
-      >
-        {{ creating ? "正在创建…" : "创建批量预测任务" }}
-      </button>
-      <p v-if="!registered.length && !models.loading.value">
-        尚无已注册模型，请先在模型研究完成训练。
+    <RequestError :error="queue.error.value || explanation.error.value" />
+    <div v-if="!taskId" class="empty">
+      <p>还没有打开某个预测任务的队列。</p>
+      <p>
+        单条评审和批量预测都在「<RouterLink to="/review">合入前评审</RouterLink>」页发起；发起后点「查看风险队列」，这里会按概率从高到低列出结果。
       </p>
-    </form>
-    <p v-else-if="!taskId">当前账号可查看队列；创建批量预测需要Member或Admin权限。</p>
+    </div>
     <template v-if="queue.data.value">
-      <p class="task-id">
-        预测任务：{{ queue.data.value.prediction_task_id }} · 任务状态：{{
-          labels[queue.data.value.status] || queue.data.value.status
+      <p class="task-id" :title="queue.data.value.prediction_task_id">
+        任务编号：{{
+          taskInfo.data.value?.display_number ||
+          shortId(queue.data.value.prediction_task_id)
         }}
+        · 任务状态：{{ labels[queue.data.value.status] || queue.data.value.status }}
       </p>
       <p>
         Base {{ queue.data.value.base_ref }} · {{
@@ -238,14 +146,14 @@ async function createBatch() {
           </select></label
         >
         <label
-          >Effort<select v-model="oversized" @change="resetFilters">
+          >改动行数<select v-model="oversized" @change="resetFilters">
             <option value="">全部</option>
-            <option value="true">仅超大（&gt;500）</option>
-            <option value="false">仅非超大</option>
+            <option value="true">仅超大（&gt;500 行）</option>
+            <option value="false">仅非超大（≤500 行）</option>
           </select></label
         >
       </div>
-      <p v-if="queue.loading.value" role="status">正在加载…</p>
+      <LoadingBlock v-if="queue.loading.value" text="正在加载…" />
       <p v-if="queue.data.value.empty">
         任务已完成，队列中没有候选记录。
       </p>
@@ -259,11 +167,15 @@ async function createBatch() {
         <table>
           <thead>
             <tr>
-              <th>SHA</th>
-              <th>概率</th>
+              <th>提交</th>
+              <th class="num">概率</th>
               <th>等级</th>
-              <th>Effort</th>
-              <th>风险密度</th>
+              <th class="num">
+                改动行数<TipHint text="改动行数（原 Effort）= 新增行数 + 删除行数，也就是这次提交一共改了多少行。超过 500 行标为「超大」；它只用来辅助看改动规模，不直接代表风险高低。" />
+              </th>
+              <th class="num">
+                风险密度<TipHint text="风险密度 = 概率 ÷ 改动行数（至少按 1 行算）。同样 30% 的概率，改 10 行的提交比改 1000 行的更值得先看，所以用『每一行承载的风险』作为排序和筛选的参考；它不是另一个概率。" />
+              </th>
               <th>超大</th>
               <th>主要影响因素</th>
               <th>解释</th>
@@ -272,12 +184,16 @@ async function createBatch() {
           <tbody>
             <tr v-for="item in queue.data.value.items" :key="item.prediction_id">
               <td :title="item.candidate_sha">{{
-                item.candidate_sha.slice(0, 12) + "…"
+                shortId(item.candidate_sha)
               }}</td>
-              <td>{{ number(item.probability) }}</td>
-              <td>{{ levelNames[item.risk_level] || item.risk_level }}</td>
-              <td>{{ item.effort }}</td>
-              <td>{{ density(item.risk_density) }}</td>
+              <td class="num">{{ number(item.probability) }}</td>
+              <td>
+                <span :class="['badge', 'level-' + item.risk_level]">{{
+                  levelNames[item.risk_level] || item.risk_level
+                }}</span>
+              </td>
+              <td class="num">{{ item.effort }}</td>
+              <td class="num">{{ density(item.risk_density) }}</td>
               <td>{{ item.oversized ? "超大" : "—" }}</td>
               <td>
                 <span
@@ -296,7 +212,7 @@ async function createBatch() {
           </tbody>
         </table>
       </div>
-      <p v-else>队列还没有候选记录。</p>
+      <p v-else class="empty">队列还没有候选记录。</p>
       <div class="actions">
         <button :disabled="page <= 1 || queue.loading.value" @click="page--">
           上一页</button
@@ -315,7 +231,10 @@ async function createBatch() {
     <template v-if="explanation.data.value">
       <h2>解释</h2>
       <p>
-        SHA {{ explanation.data.value.candidate_sha }} · 概率
+        <span :title="explanation.data.value.candidate_sha"
+          >提交 {{ shortId(explanation.data.value.candidate_sha) }}</span
+        >
+        · 概率
         {{ number(explanation.data.value.probability) }} · 方法：{{
           explanation.data.value.method
         }}
@@ -340,7 +259,7 @@ async function createBatch() {
               v-for="factor in explanation.data.value.factors"
               :key="factor.feature"
             >
-              <td>{{ (factor.feature || "").toUpperCase() }}</td>
+              <td>{{ featureLabel(factor.feature) }}</td>
               <td>{{ factor.value }}</td>
               <td>{{ number(factor.contribution) }}</td>
               <td>

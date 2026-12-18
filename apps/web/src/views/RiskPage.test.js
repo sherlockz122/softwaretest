@@ -15,6 +15,7 @@ async function view(role = "Member", path = "/risk") {
       { path: "/risk", component: RiskPage },
       { path: "/tasks/:id", component: { template: "<div/>" } },
       { path: "/models", component: { template: "<div/>" } },
+      { path: "/review", component: { template: "<div/>" } },
     ],
   });
   await router.push(path);
@@ -79,61 +80,12 @@ const queueData = {
   page: 1,
   page_size: 20,
 };
-test("batch creation submits limits and redirects to the queue", async () => {
-  const send = vi
-    .spyOn(client, "request")
-    .mockImplementation(async (path, options) => {
-      if (path.startsWith("/repositories?")) return repoList;
-      if (path.startsWith("/models?")) return modelList;
-      if (path.startsWith("/prediction-tasks/")) return queueData;
-      if (options?.method === "POST")
-        return { task_id: "t-9", status: "queued", prediction_task_id: "pt-9" };
-      throw new ApiError(0, "NETWORK_UNAVAILABLE");
-    });
-  const { wrapper, router } = await view();
-  await wrapper.findAll("select")[0].setValue("repo-1");
-  await wrapper.findAll("select")[1].setValue("run-1");
-  await wrapper.find('input[placeholder="例如 main 或 v1.0"]').setValue("main");
-  await wrapper.get("form").trigger("submit");
-  await flushPromises();
-  expect(router.currentRoute.value.query.task).toBe("pt-9");
-  const post = send.mock.calls.find(([, options]) => options?.method === "POST");
-  expect(JSON.parse(post[1].body)).toEqual({
-    repository_id: "repo-1",
-    model_run_id: "run-1",
-    base_ref: "main",
-    window_days: 90,
-    max_candidates: 30,
-  });
-  expect(post[1].headers["Idempotency-Key"]).toBeTruthy();
-  wrapper.unmount();
-});
-test("uncertain network retry reuses the batch operation key", async () => {
-  let posts = 0;
-  vi.spyOn(client, "request").mockImplementation(async (path, options) => {
-    if (path.startsWith("/repositories?")) return repoList;
-    if (path.startsWith("/models?")) return modelList;
-    if (path.startsWith("/prediction-tasks/")) return queueData;
-    if (options?.method === "POST" && ++posts === 1)
-      throw new ApiError(0, "NETWORK_UNAVAILABLE");
-    return { task_id: "t-9", status: "queued", prediction_task_id: "pt-9" };
-  });
+test("without a selected prediction task the page points to pre-merge review", async () => {
+  vi.spyOn(client, "request").mockImplementation(async () => queueData);
   const { wrapper } = await view();
-  await wrapper.findAll("select")[0].setValue("repo-1");
-  await wrapper.findAll("select")[1].setValue("run-1");
-  await wrapper.find('input[placeholder="例如 main 或 v1.0"]').setValue("main");
-  await wrapper.get("form").trigger("submit");
-  await flushPromises();
-  expect(wrapper.text()).toContain("连接失败");
-  await wrapper.get("form").trigger("submit");
-  await flushPromises();
-  const attempts = vi
-    .mocked(client.request)
-    .mock.calls.filter(([, options]) => options?.method === "POST");
-  expect(attempts).toHaveLength(2);
-  expect(attempts[0][1].headers["Idempotency-Key"]).toBe(
-    attempts[1][1].headers["Idempotency-Key"],
-  );
+  expect(wrapper.find("form").exists()).toBe(false);
+  expect(wrapper.text()).toContain("还没有打开某个预测任务的队列");
+  expect(wrapper.find('a[href="/review"]').exists()).toBe(true);
   wrapper.unmount();
 });
 test("queue table renders ordering columns and disclaimer", async () => {
@@ -150,7 +102,7 @@ test("queue table renders ordering columns and disclaimer", async () => {
   expect(wrapper.text()).toContain("判定阈值：0.5000");
   expect(wrapper.text()).toContain("高");
   expect(wrapper.text()).toContain("超大");
-  expect(wrapper.text()).toContain("LA↑");
+  expect(wrapper.text()).toContain("新增行数↑");
   expect(wrapper.text()).toContain("0.006508");
   expect(wrapper.text()).toContain("不是自动合并或拒绝结论");
   expect(wrapper.text()).toContain("共 2 条");

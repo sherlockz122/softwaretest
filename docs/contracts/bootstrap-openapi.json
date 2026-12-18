@@ -100,6 +100,37 @@
         "title": "CandidateBody",
         "type": "object"
       },
+      "CleaningBody": {
+        "additionalProperties": false,
+        "properties": {
+          "deduplicate": {
+            "default": true,
+            "title": "Deduplicate",
+            "type": "boolean"
+          },
+          "missing_policy": {
+            "const": "drop",
+            "default": "drop",
+            "title": "Missing Policy",
+            "type": "string"
+          },
+          "outlier_percentile": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 50.0,
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outlier Percentile"
+          }
+        },
+        "title": "CleaningBody",
+        "type": "object"
+      },
       "DatasetBody": {
         "additionalProperties": false,
         "properties": {
@@ -424,6 +455,16 @@
       "ModelBody": {
         "additionalProperties": false,
         "properties": {
+          "cleaning": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CleaningBody"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "dataset_id": {
             "format": "uuid",
             "title": "Dataset Id",
@@ -505,6 +546,16 @@
             "minimum": 0.0,
             "title": "Seed",
             "type": "integer"
+          },
+          "selector": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SelectorBody"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -592,6 +643,51 @@
           "fix_run_id"
         ],
         "title": "SZZBody",
+        "type": "object"
+      },
+      "SelectorBody": {
+        "additionalProperties": false,
+        "properties": {
+          "algorithm": {
+            "default": "none",
+            "enum": [
+              "none",
+              "correlation",
+              "selectkbest_f",
+              "selectkbest_mi",
+              "rfe"
+            ],
+            "title": "Algorithm",
+            "type": "string"
+          },
+          "correlation_threshold": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 1.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correlation Threshold"
+          },
+          "k": {
+            "anyOf": [
+              {
+                "maximum": 12.0,
+                "minimum": 2.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "K"
+          }
+        },
+        "title": "SelectorBody",
         "type": "object"
       },
       "SyncBody": {
@@ -1048,7 +1144,8 @@
               "enum": [
                 "train",
                 "validation",
-                "test"
+                "test",
+                "all"
               ],
               "title": "Partition",
               "type": "string"
@@ -1120,6 +1217,52 @@
           }
         ],
         "summary": "Detail",
+        "tags": [
+          "datasets"
+        ]
+      }
+    },
+    "/api/v1/datasets/{dataset_id}/distribution": {
+      "get": {
+        "operationId": "distribution_api_v1_datasets__dataset_id__distribution_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "dataset_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Dataset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Distribution",
         "tags": [
           "datasets"
         ]
@@ -1385,6 +1528,108 @@
           }
         ],
         "summary": "Detail",
+        "tags": [
+          "models"
+        ]
+      }
+    },
+    "/api/v1/model-runs/{run_id}/consistency": {
+      "get": {
+        "operationId": "consistency_api_v1_model_runs__run_id__consistency_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "other",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Other",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Consistency",
+        "tags": [
+          "models"
+        ]
+      }
+    },
+    "/api/v1/model-runs/{run_id}/evaluation": {
+      "get": {
+        "operationId": "evaluation_api_v1_model_runs__run_id__evaluation_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Evaluation",
         "tags": [
           "models"
         ]

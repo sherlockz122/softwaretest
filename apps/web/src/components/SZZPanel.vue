@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref, watch } from "vue";
+import LoadingBlock from "./LoadingBlock.vue";
 import { client } from "../api";
 import { useLatest } from "../latest";
 import { operationKeys, date, shortId } from "../task-tools";
@@ -31,6 +32,29 @@ const runs = useLatest((input, signal) =>
     { signal },
   ),
 );
+// 修复识别各轮的编号（第 N 轮），用来把「基于哪一轮修复识别」说成人话。
+const fixRuns = useLatest((id, signal) =>
+  client.request(`/repositories/${id}/fix-runs?page=1&page_size=100`, {
+    signal,
+  }),
+);
+const fixRunNumbers = computed(() => {
+  const map = {};
+  const items = fixRuns.data.value?.items || [];
+  const total = fixRuns.data.value?.total ?? items.length;
+  items.forEach((item, index) => {
+    map[item.root_task_id] = total - index;
+  });
+  return map;
+});
+function runNumber(index) {
+  const total = runs.data.value?.total ?? 0;
+  return total - (runsPage.value - 1) * 10 - index;
+}
+function fixRunLabel(id) {
+  const number = fixRunNumbers.value[id];
+  return number ? `第 ${number} 轮修复识别` : "修复识别记录";
+}
 // 默认只看真正追过的提交；不是疑似修复、按规则跳过的收在「全部」里。
 const mode = ref("traced");
 const results = useLatest((input, signal) =>
@@ -80,6 +104,7 @@ const canStart = computed(
 );
 async function refresh() {
   const id = props.repo.id;
+  fixRuns.load(id);
   await runs.load({ id, page: runsPage.value });
   if (id !== props.repo.id) return;
   if (!selected.value)
@@ -102,6 +127,7 @@ watch(
     runsPage.value = page.value = 1;
     failure.value = null;
     runs.clear();
+    fixRuns.clear();
     results.clear();
   },
   { immediate: true },
@@ -199,19 +225,22 @@ async function start() {
     <RequestError
       :error="failure || runs.error.value || results.error.value"
     />
-    <p
+    <LoadingBlock
       v-if="runs.loading.value || results.loading.value"
-      role="status"
-    >
-      正在读取追溯结果…
-    </p>
+      text="正在读取追溯结果…"
+    />
     <ul
       v-if="runs.data.value?.items.length"
       class="task-list"
       data-testid="szz-runs"
     >
-      <li v-for="item in runs.data.value.items" :key="item.root_task_id">
-        <p class="task-id">{{ shortId(item.root_task_id) }}</p>
+      <li
+        v-for="(item, index) in runs.data.value.items"
+        :key="item.root_task_id"
+      >
+        <p class="task-id">
+          <strong>第 {{ runNumber(index) }} 轮</strong>
+        </p>
         <p>
           {{ date(item.created_at) }} · 已追查 {{ item.processed }} /
           {{ item.total ?? "待扫描" }} 个提交
@@ -235,13 +264,13 @@ async function start() {
         下一页追溯
       </button>
     </div>
-    <p v-else-if="!runs.loading.value">还没有做过追溯。</p>
+    <p v-else-if="!runs.loading.value" class="empty">还没有做过追溯。</p>
     <div v-if="run" data-testid="szz-results">
       <dl class="task-facts">
         <dt>追溯方法</dt>
         <dd>{{ label(szzAlgorithms, run.algorithm_version) }}</dd>
         <dt>基于哪一轮修复识别</dt>
-        <dd class="task-id">{{ shortId(run.fix_root_task_id) }}</dd>
+        <dd>{{ fixRunLabel(run.fix_root_task_id) }}</dd>
         <dt>只看到这个时间为止</dt>
         <dd>{{ date(run.as_of) }}</dd>
         <dt>覆盖的历史范围</dt>
@@ -252,8 +281,10 @@ async function start() {
               : "只有最近一段历史"
           }}
         </dd>
-        <dt>结果版本</dt>
-        <dd class="task-id">{{ shortId(run.label_version) }}</dd>
+        <dt>结果指纹（用来确认结果没被改过）</dt>
+        <dd class="task-id" :title="run.label_version || ''">
+          {{ shortId(run.label_version) }}
+        </dd>
       </dl>
       <div class="filters">
         <button
@@ -312,7 +343,7 @@ async function start() {
               </button>
             </p>
             <div v-if="expanded === item.id" class="szz-links-inline">
-              <p v-if="itemLinks.loading">正在读取代码行线索…</p>
+              <LoadingBlock v-if="itemLinks.loading" text="正在读取代码行线索…" :rows="1" />
               <RequestError :error="itemLinks.error" />
               <ul v-if="itemLinks.items.length">
                 <li v-for="(link, i) in itemLinks.items" :key="i">

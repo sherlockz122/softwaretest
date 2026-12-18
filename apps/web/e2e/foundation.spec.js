@@ -835,6 +835,7 @@ test("Fix query failure can recover through repository refresh", async ({
       exact: true,
     })
     .click();
+  await openStep(page, "② 疑似修复");
   await expect(page.getByTestId("fix-panel").getByRole("alert")).toContainText(
     "连接失败",
   );
@@ -859,6 +860,7 @@ test("SZZ query failure recovers frozen results", async ({ page }, info) => {
       exact: true,
     })
     .click();
+  await openStep(page, "③ 缺陷追溯");
   await expect(page.getByTestId("szz-panel").getByRole("alert")).toContainText(
     "连接失败",
   );

@@ -197,11 +197,37 @@ def review(settings, engine, repository_id, sha, provider="deepseek"):
         method="POST",
     )
     started = time.monotonic()
-    try:
-        with urllib.request.urlopen(request, timeout=settings.llm_timeout_seconds) as reply:
-            payload = json.loads(reply.read().decode())
-    except (urllib.error.URLError, TimeoutError, ValueError):
-        raise PredictionError("LLM_UNAVAILABLE", 503) from None
+    payload = None
+    attempts = 3
+    for attempt in range(attempts):
+        try:
+            with urllib.request.urlopen(request, timeout=settings.llm_timeout_seconds) as reply:
+                payload = json.loads(reply.read().decode())
+            break
+        except urllib.error.HTTPError as error:
+            status = error.code
+            # 429 / 5xx 多半是大模型服务端限流或临时繁忙，退避后重试。
+            if status in (429, 500, 502, 503, 504) and attempt < attempts - 1:
+                time.sleep(1.0 + attempt)
+                continue
+            if status == 429:
+                raise PredictionError("LLM_RATE_LIMITED", 503) from None
+            if status in (401, 403):
+                raise PredictionError("LLM_AUTH_FAILED", 503) from None
+            if status == 402:
+                raise PredictionError("LLM_INSUFFICIENT_BALANCE", 503) from None
+            raise PredictionError("LLM_UNAVAILABLE", 503) from None
+        except TimeoutError:
+            raise PredictionError("LLM_TIMEOUT", 504) from None
+        except urllib.error.URLError as error:
+            if isinstance(getattr(error, "reason", None), TimeoutError):
+                raise PredictionError("LLM_TIMEOUT", 504) from None
+            if attempt < attempts - 1:
+                time.sleep(1.0 + attempt)
+                continue
+            raise PredictionError("LLM_UNAVAILABLE", 503) from None
+        except ValueError:
+            raise PredictionError("LLM_UNAVAILABLE", 503) from None
     try:
         content = payload["choices"][0]["message"]["content"]
     except (KeyError, IndexError, TypeError):

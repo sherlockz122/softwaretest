@@ -39,6 +39,11 @@ def database_now(db):
     return db.scalar(select(func.utc_timestamp(6)))
 
 
+def display_number(sequence):
+    """给人看的任务编号：按创建先后的全局流水号 T-0001。"""
+    return f"T-{int(sequence):04d}"
+
+
 def payload_hash(scope, payload, kind="diagnostic"):
     canonical = json.dumps(
         {"version": 1, "type": kind, "scope": scope, "payload": payload},
@@ -244,7 +249,19 @@ class TaskService:
             task = db.get(AsyncTask, task_id)
             if task is None:
                 raise TaskError(404, "TASK_NOT_FOUND")
-            return public(task, database_now(db))
+            sequence = db.scalar(
+                select(func.count())
+                .select_from(AsyncTask)
+                .where(
+                    or_(
+                        AsyncTask.created_at < task.created_at,
+                        (AsyncTask.created_at == task.created_at) & (AsyncTask.id <= task.id),
+                    )
+                )
+            )
+            result = public(task, database_now(db))
+            result["display_number"] = display_number(sequence)
+            return result
 
     def listing(self, kind=None, status=None, page=1, page_size=20):
         if kind not in {
@@ -269,8 +286,11 @@ class TaskService:
             if status:
                 conditions.append(AsyncTask.status == status)
             total = db.scalar(select(func.count()).select_from(AsyncTask).where(*conditions))
-            tasks = db.scalars(
-                select(AsyncTask)
+            sequence = func.row_number().over(
+                order_by=(AsyncTask.created_at, AsyncTask.id)
+            ).label("sequence")
+            rows = db.execute(
+                select(AsyncTask, sequence)
                 .where(*conditions)
                 .order_by(AsyncTask.created_at.desc(), AsyncTask.id.asc())
                 .offset((page - 1) * page_size)
@@ -278,7 +298,10 @@ class TaskService:
             ).all()
             timestamp = database_now(db)
             return {
-                "items": [public(task, timestamp) for task in tasks],
+                "items": [
+                    public(task, timestamp) | {"display_number": display_number(seq)}
+                    for task, seq in rows
+                ],
                 "total": total,
                 "page": page,
                 "page_size": page_size,

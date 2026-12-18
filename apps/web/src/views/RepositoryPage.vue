@@ -14,6 +14,7 @@ import {
   syncStatus,
 } from "../terms";
 import RequestError from "../components/RequestError.vue";
+import LoadingBlock from "../components/LoadingBlock.vue";
 import FixPanel from "../components/FixPanel.vue";
 import FixRecommendationsPanel from "../components/FixRecommendationsPanel.vue";
 import SZZPanel from "../components/SZZPanel.vue";
@@ -320,11 +321,14 @@ onUnmounted(() => clearInterval(poll));
   <section>
     <RouterLink to="/repositories">← 返回仓库目录</RouterLink>
     <div class="section-heading">
-      <h1>仓库详情</h1>
+      <div>
+        <p class="eyebrow">工作区 · 仓库目录</p>
+        <h1>仓库详情</h1>
+      </div>
       <button :disabled="repo.loading.value" @click="refresh">刷新详情</button>
     </div>
     <RequestError :error="repo.error.value" />
-    <p v-if="repo.loading.value" role="status">正在读取仓库…</p>
+    <LoadingBlock v-if="repo.loading.value" text="正在读取仓库…" />
     <div
       v-if="repo.data.value && !repo.error.value"
       data-testid="repository-detail"
@@ -605,7 +609,7 @@ onUnmounted(() => clearInterval(poll));
                 class="commit-files"
               >
                 <h4>这次改了哪些文件</h4>
-                <p v-if="files.loading.value" role="status">正在读取文件…</p>
+                <LoadingBlock v-if="files.loading.value" text="正在读取文件…" :rows="2" />
                 <p v-if="selected.parse_status === 'merge_skipped'">
                   合并提交只保留「哪次提交合并进来」这个关系，不展开它改了什么。
                 </p>
