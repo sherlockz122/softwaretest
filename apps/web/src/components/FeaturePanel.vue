@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref, watch } from "vue";
+import LoadingBlock from "./LoadingBlock.vue";
 import { client } from "../api";
 import { useLatest } from "../latest";
 import { operationKeys, date, shortId } from "../task-tools";
@@ -179,6 +180,11 @@ watch(
   () => [selected.value, page.value, feature.value, mode.value],
   loadResults,
 );
+// 轮次编号：按先后顺序，最早的一轮是第 1 轮，最新一轮最大。
+function runNumber(index) {
+  const total = runs.data.value?.total ?? 0;
+  return total - (runsPage.value - 1) * 10 - index;
+}
 function select(value) {
   selected.value = value;
   page.value = 1;
@@ -260,12 +266,16 @@ async function start() {
     </p>
     <p v-else class="hint">先完成第一步：当前最新提交的提交记录还没整理好。</p>
     <RequestError :error="failure || runs.error.value || results.error.value" />
-    <p v-if="runs.loading.value || results.loading.value" role="status">
-      正在读取指标结果…
-    </p>
+    <LoadingBlock
+      v-if="runs.loading.value || results.loading.value"
+      text="正在读取指标结果…"
+    />
     <ul class="task-list" data-testid="feature-runs">
-      <li v-for="item in runs.data.value?.items" :key="item.root_task_id">
-        <span class="task-id">{{ shortId(item.root_task_id) }}</span
+      <li
+        v-for="(item, index) in runs.data.value?.items"
+        :key="item.root_task_id"
+      >
+        <span class="task-id"><strong>第 {{ runNumber(index) }} 轮</strong></span
         ><span
           >{{ date(item.created_at) }} · 已计算 {{ item.processed }} /
           {{ item.total ?? "待扫描" }} 个提交 ·
@@ -290,7 +300,7 @@ async function start() {
         下一页指标
       </button>
     </div>
-    <p v-else-if="!runs.loading.value">还没有计算过指标。</p>
+    <p v-else-if="!runs.loading.value" class="empty">还没有计算过指标。</p>
     <div v-if="run" data-testid="feature-results">
       <dl class="task-facts">
         <dt>指标版本</dt>

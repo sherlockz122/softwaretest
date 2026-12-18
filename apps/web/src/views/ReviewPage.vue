@@ -1,9 +1,11 @@
 <script setup>
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { client } from "../api";
 import { useLatest } from "../latest";
-import { operationKeys } from "../task-tools";
+import { operationKeys, shortId } from "../task-tools";
+import { datasetFeatureNames } from "../terms";
 import RequestError from "../components/RequestError.vue";
+import LoadingBlock from "../components/LoadingBlock.vue";
 import FixRecommendationsPanel from "../components/FixRecommendationsPanel.vue";
 const repos = useLatest((signal) =>
   client.request("/repositories?page=1&page_size=100", { signal }),
@@ -13,6 +15,15 @@ const models = useLatest((signal) =>
 );
 repos.load(null);
 models.load(null);
+// 选中仓库后拉最近 20 个提交，给 Base / Candidate 引用做下拉建议（仍然可以手输）。
+const repoCommits = useLatest((id, signal) =>
+  id
+    ? client.request(
+        `/repositories/${encodeURIComponent(id)}/commits?page=1&page_size=20`,
+        { signal },
+      )
+    : Promise.resolve({ items: [], total: 0 }),
+);
 const repositoryId = ref("");
 const modelRunId = ref("");
 const baseRef = ref("");
@@ -31,6 +42,60 @@ const levelNames = { high: "高", medium: "中", low: "低" };
 const registered = computed(() =>
   (models.data.value?.items || []).filter((row) => row.registered),
 );
+const selectedRepo = computed(
+  () =>
+    (repos.data.value?.items || []).find((row) => row.id === repositoryId.value) ||
+    null,
+);
+const commitOptions = computed(() =>
+  (repoCommits.data.value?.items || []).filter((row) => row && row.sha),
+);
+function commitOption(row) {
+  const text = (row.message || "（空提交消息）").split("\n")[0];
+  return {
+    value: row.sha,
+    label: `${shortId(row.sha)} · ${text.slice(0, 40)}`,
+  };
+}
+const baseOptions = computed(() => {
+  const list = [];
+  if (selectedRepo.value?.default_branch)
+    list.push({
+      value: selectedRepo.value.default_branch,
+      label: `${selectedRepo.value.default_branch}（默认分支）`,
+    });
+  for (const row of commitOptions.value) list.push(commitOption(row));
+  return list;
+});
+const candidateOptions = computed(() => commitOptions.value.map(commitOption));
+const batchCommits = useLatest((id, signal) =>
+  id
+    ? client.request(
+        `/repositories/${encodeURIComponent(id)}/commits?page=1&page_size=20`,
+        { signal },
+      )
+    : Promise.resolve({ items: [], total: 0 }),
+);
+const batchBaseOptions = computed(() => {
+  const list = [];
+  const repo =
+    (repos.data.value?.items || []).find((row) => row.id === batchRepositoryId.value) ||
+    null;
+  if (repo?.default_branch)
+    list.push({
+      value: repo.default_branch,
+      label: `${repo.default_branch}（默认分支）`,
+    });
+  for (const row of batchCommits.data.value?.items || [])
+    if (row && row.sha) list.push(commitOption(row));
+  return list;
+});
+watch(repositoryId, (id) => {
+  repoCommits.load(id);
+  baseRef.value = "";
+  candidateRef.value = "";
+  batchBaseRef.value = "";
+});
 const explanation = useLatest((id, signal) =>
   client.request(`/predictions/${encodeURIComponent(id)}/explanation`, {
     signal,
@@ -38,11 +103,11 @@ const explanation = useLatest((id, signal) =>
 );
 const number = (value) => (value == null ? "—" : Number(value).toFixed(4));
 const density = (value) => (value == null ? "—" : Number(value).toFixed(6));
+function featureLabel(name) {
+  return datasetFeatureNames[name] || (name || "").toUpperCase();
+}
 function factorText(factor) {
-  return (
-    (factor.feature || "").toUpperCase() +
-    (factor.direction === "increase" ? "↑" : "↓")
-  );
+  return featureLabel(factor.feature) + (factor.direction === "increase" ? "↑" : "↓");
 }
 async function submit() {
   if (submitting.value) return;
@@ -77,6 +142,8 @@ async function submit() {
 }
 // 批量预测（反馈口径：单条合入前评审之外的批量入口，结果进风险队列）
 const batchRepositoryId = ref("");
+const batchBaseRef = ref("");
+watch(batchRepositoryId, (id) => batchCommits.load(id));
 const batchModelRunId = ref("");
 const batchWindowDays = ref(90);
 const batchLimit = ref(100);
@@ -91,6 +158,7 @@ async function submitBatch() {
   const body = {
     repository_id: batchRepositoryId.value,
     model_run_id: batchModelRunId.value,
+    base_ref: batchBaseRef.value.trim(),
     window_days: Number(batchWindowDays.value),
     max_candidates: Number(batchLimit.value),
   };
@@ -115,7 +183,10 @@ async function submitBatch() {
 <template>
   <section>
     <div class="section-heading">
-      <h1>合入前评审</h1>
+      <div>
+        <p class="eyebrow">模型与应用 · 合入前评审</p>
+        <h1>合入前评审</h1>
+      </div>
     </div>
     <p>
       对合入前的候选变更运行缺陷预测，按风险概率安排审查顺序。模型结果用于安排审查顺序，不是自动合并或拒绝结论。
@@ -123,6 +194,33 @@ async function submitBatch() {
     <RequestError
       :error="error || repos.error.value || models.error.value || explanation.error.value"
     />
+    <datalist id="review-base-refs">
+      <option
+        v-for="opt in baseOptions"
+        :key="'b-' + opt.value"
+        :value="opt.value"
+      >
+        {{ opt.label }}
+      </option>
+    </datalist>
+    <datalist id="review-candidate-refs">
+      <option
+        v-for="opt in candidateOptions"
+        :key="'c-' + opt.value"
+        :value="opt.value"
+      >
+        {{ opt.label }}
+      </option>
+    </datalist>
+    <datalist id="review-batch-base-refs">
+      <option
+        v-for="opt in batchBaseOptions"
+        :key="'bb-' + opt.value"
+        :value="opt.value"
+      >
+        {{ opt.label }}
+      </option>
+    </datalist>
     <form v-if="canCreate" @submit.prevent="submit">
       <label
         >仓库<select v-model="repositoryId" required :disabled="submitting">
@@ -146,15 +244,16 @@ async function submitBatch() {
             :key="row.id"
             :value="row.id"
           >
-            {{ row.plugin.toUpperCase() }} · 种子{{ row.seed }} · {{
-              row.id.slice(0, 8)
-            }}
+            {{ row.display_number || row.id.slice(0, 8) }} ·
+            {{ row.plugin === "lr" ? "逻辑回归" : "随机森林" }} · 种子
+            {{ row.seed }}
           </option>
         </select></label
       >
       <label
         >Base 引用<input
           v-model="baseRef"
+          list="review-base-refs"
           maxlength="255"
           placeholder="例如 main 或 v1.0"
           required
@@ -181,6 +280,7 @@ async function submitBatch() {
       <label v-if="mode === 'ref'"
         >Candidate 引用<input
           v-model="candidateRef"
+          list="review-candidate-refs"
           maxlength="255"
           placeholder="例如 feature/x"
           required
@@ -196,6 +296,11 @@ async function submitBatch() {
           :disabled="submitting"
         ></textarea></label
       >
+      <p class="hint">
+        Base 引用和 Candidate 引用可以直接从输入框的下拉建议里选（默认分支或最近
+        20 个提交），也可以手动输入分支名、标签或提交号（如
+        <code>57d0bf61^</code> 表示该提交的上一个提交）。
+      </p>
       <p>
         候选单次最多 200 个文件、20,000 行改动，直接提交差异不超过 2
         MB。预测在 1 秒内同步返回，超时自动转入后台任务并给出任务编号。
@@ -250,6 +355,15 @@ async function submitBatch() {
           </select></label
         >
         <label
+          >Base 引用<input
+            v-model="batchBaseRef"
+            list="review-batch-base-refs"
+            maxlength="255"
+            placeholder="例如 master 或 main"
+            required
+            :disabled="batchSubmitting"
+        /></label>
+        <label
           >扫描时间窗（天）<input
             v-model.number="batchWindowDays"
             type="number"
@@ -271,7 +385,10 @@ async function submitBatch() {
         /></label>
         <button
           :disabled="
-            batchSubmitting || !batchRepositoryId || !batchModelRunId
+            batchSubmitting ||
+            !batchRepositoryId ||
+            !batchModelRunId ||
+            !batchBaseRef.trim()
           "
         >
           {{ batchSubmitting ? "正在提交…" : "发起批量预测" }}
@@ -296,11 +413,14 @@ async function submitBatch() {
     </template>
     <template v-else-if="result">
       <h2>预测结果</h2>
-      <p class="task-id">预测编号：{{ result.prediction_id }}</p>
+      <p class="task-id" :title="result.prediction_id">
+        预测记录编号：{{ shortId(result.prediction_id) }}
+      </p>
       <p>
-        概率 {{ number(result.probability) }} · 等级 {{
+        概率 {{ number(result.probability) }} · 等级
+        <span :class="['badge', 'level-' + result.risk_level]">{{
           levelNames[result.risk_level] || result.risk_level
-        }}
+        }}</span>
         <span class="level-help"
           >?
           <span class="tip"
@@ -309,7 +429,7 @@ async function submitBatch() {
             内部切分并在报告标注）。超过阈值是研究口径的风险分级，不构成缺陷证明。</span
           ></span
         >
-        · Effort {{ result.effort }} · 风险密度
+        · 改动行数 {{ result.effort }}（新增 + 删除）· 风险密度
         {{ density(result.risk_density) }} · 判定阈值
         {{ number(result.threshold) }}
       </p>
@@ -372,7 +492,7 @@ async function submitBatch() {
               v-for="factor in explanation.data.value.factors"
               :key="factor.feature"
             >
-              <td>{{ (factor.feature || "").toUpperCase() }}</td>
+              <td>{{ featureLabel(factor.feature) }}</td>
               <td>{{ factor.value }}</td>
               <td>{{ number(factor.contribution) }}</td>
               <td>
@@ -386,7 +506,7 @@ async function submitBatch() {
         {{ explanation.data.value.limitations.join(" ") }}
       </p>
     </template>
-    <p v-if="models.loading.value" role="status">正在加载…</p>
+    <LoadingBlock v-if="models.loading.value" text="正在加载…" />
   </section>
 </template>
 <style scoped>
@@ -448,8 +568,8 @@ fieldset label {
   top: -8px;
   width: 300px;
   padding: 8px;
-  background: #1f2937;
-  color: #f9fafb;
+  background: var(--text);
+  color: #ffffff;
   font-size: 12px;
   border-radius: 4px;
   z-index: 10;

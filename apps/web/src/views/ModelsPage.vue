@@ -13,6 +13,8 @@ import {
   partitions,
 } from "../terms";
 import RequestError from "../components/RequestError.vue";
+import LoadingBlock from "../components/LoadingBlock.vue";
+import TipHint from "../components/TipHint.vue";
 const router = useRouter();
 const page = ref(1);
 const datasetPage = ref(1);
@@ -24,6 +26,18 @@ const datasets = useLatest((p, signal) =>
 );
 const poolList = useLatest((signal) =>
   client.request("/model-pool?page=1&page_size=100", { signal }),
+);
+// 池条目里如果来自某次训练，用该模型的编号（如 LR-004）代替内部哈希。
+const allModels = useLatest((signal) =>
+  client.request("/models?page=1&page_size=100", { signal }),
+);
+const numberById = computed(() =>
+  Object.fromEntries(
+    (allModels.data.value?.items || []).map((row) => [
+      row.id,
+      row.display_number || shortId(row.id),
+    ]),
+  ),
 );
 const dataset = ref("");
 const plugin = ref("lr");
@@ -122,6 +136,7 @@ const chosenPartitions = computed(
 );
 watch(page, (p) => list.load(p), { immediate: true });
 poolList.load();
+allModels.load();
 watch(
   datasetPage,
   (p) => {
@@ -196,7 +211,10 @@ async function create() {
 <template>
   <section>
     <div class="section-heading">
-      <h1>训练模型</h1>
+      <div>
+        <p class="eyebrow">工作区 · 模型研究</p>
+        <h1>训练模型</h1>
+      </div>
       <button :disabled="list.loading.value" @click="list.load(page)">
         刷新
       </button>
@@ -279,7 +297,11 @@ async function create() {
       /></label>
       <template v-if="plugin === 'lr'">
         <label
-          >正则化参数 C（防止模型死记训练数据；越大越贴合训练数据）<input
+          ><span class="label-row"
+            >正则化参数 C（防止模型死记训练数据；越大越贴合训练数据）<TipHint
+              text="控制模型对训练数据的贴合程度：C 越大越贴合训练数据（可能过拟合），越小约束越强、模型越保守。默认 1，通常不用改。"
+          /></span>
+          <input
             v-model.number="c"
             type="number"
             min="0.001"
@@ -289,7 +311,11 @@ async function create() {
             :disabled="creating"
         /></label>
         <label
-          >最多训练多少轮（越大越慢，通常保持默认）<input
+          ><span class="label-row"
+            >最多训练多少轮（越大越慢，通常保持默认）<TipHint
+              text="优化算法的最大迭代次数。达到上限还没收敛时训练会报错，通常保持默认 500 轮即可。"
+          /></span>
+          <input
             v-model.number="iterations"
             type="number"
             min="50"
@@ -390,7 +416,7 @@ async function create() {
         </p>
       </fieldset>
       <fieldset class="feature-choice">
-        <legend>数据清洗（可选环节，默认开启去重）</legend>
+        <legend>数据清洗（可选环节，默认开启去重）<TipHint text="训练前先清洗数据：按「仓库 + 提交号」去重（同一提交只保留一条）；缺失特征的行直接丢弃；可选按百分位把离群值截断到界内（界只用训练区数据算）。清洗前后的行数和剔除了多少条都会写进训练报告。" /></legend>
         <label
           ><input
             type="checkbox"
@@ -413,7 +439,7 @@ async function create() {
         </p>
       </fieldset>
       <fieldset class="feature-choice">
-        <legend>特征选择（可选，按算法而不是手工挑）</legend>
+        <legend>特征选择（可选，按算法而不是手工挑）<TipHint text="按算法自动挑指标，拟合只在训练区做，避免拿验证/测试的数据挑特征。相关性：按与标签的相关性排序取前 k 个，并剔除彼此过于共线的；SelectKBest-F：按 ANOVA F 值取前 k；SelectKBest-MI：按互信息取前 k；RFE：用逻辑回归递推消除，保留 k 个。选出来的子集就是模型的特征合同，剔除原因和分数写进训练报告。" /></legend>
         <label
           >算法<select v-model="selectorAlgo" :disabled="creating">
             <option
@@ -452,7 +478,7 @@ async function create() {
         </template>
       </fieldset>
       <fieldset class="reuse-choice">
-        <legend>模型参数从哪里来</legend>
+        <legend>模型参数从哪里来<TipHint text="模型池里放的是已经训练好的模型参数（预置基线或某次训练结果）。复用只跳过「拟合模型参数」这一步：标准化统计、概率校准、判定门槛仍然在本次的训练数据上重新计算，所以评估口径和从零训练一致。" /></legend>
         <p>
           模型池里放的是已经训练好的模型参数（预置基线，或把某次训练结果加入池）。复用只跳过训练这一步：标准化统计、概率校准、判定门槛都会在这次的训练数据上重新计算，评估口径与从零训练完全一致。
         </p>
@@ -484,7 +510,7 @@ async function create() {
                 {{
                   entry.source_kind === "preset"
                     ? "预置基线"
-                    : `训练运行 ${shortId(entry.source_run_id)} 的模型`
+                    : `训练结果 ${numberById[entry.source_run_id] || shortId(entry.source_run_id)} 的模型`
                 }}
                 · {{ modelNames[entry.plugin] }} ·
                 {{ entry.created_at.slice(0, 10) }}
@@ -515,8 +541,8 @@ async function create() {
       当前账号可以查看训练结果；训练模型需要 Member 或 Admin
       账号（普通成员或管理员）。
     </p>
-    <p v-if="list.loading.value" role="status">正在读取…</p>
-    <p v-if="list.data.value && !list.data.value.items.length">
+    <LoadingBlock v-if="list.loading.value" text="正在读取…" />
+    <p v-if="list.data.value && !list.data.value.items.length" class="empty">
       还没有训练过模型。
     </p>
     <div
@@ -539,12 +565,9 @@ async function create() {
         <tbody>
           <tr v-for="row in list.data.value.items" :key="row.id">
             <td>
-              <strong>{{ row.display_number || "—" }}</strong>
-              <span class="hint">
-                <RouterLink :to="`/model-runs/${row.id}`">{{
-                  shortId(row.id)
-                }}</RouterLink>
-              </span>
+              <RouterLink :to="`/model-runs/${row.id}`">
+                <strong>{{ row.display_number || "查看模型" }}</strong>
+              </RouterLink>
             </td>
             <td>{{ modelNames[row.plugin] || row.plugin }}</td>
             <td>{{ row.seed }}</td>

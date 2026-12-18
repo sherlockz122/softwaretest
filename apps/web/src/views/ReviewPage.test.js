@@ -95,9 +95,9 @@ test("sync result shows probability and non-causal statement", async () => {
   await flushPromises();
   expect(wrapper.text()).toContain("0.8200");
   expect(wrapper.text()).toContain("高");
-  expect(wrapper.text()).toContain("Effort 126");
+  expect(wrapper.text()).toContain("改动行数 126");
   expect(wrapper.text()).toContain("0.006508");
-  expect(wrapper.text()).toContain("LA↑");
+  expect(wrapper.text()).toContain("新增行数↑");
   expect(wrapper.text()).toContain("用于安排审查顺序，不是自动合并或拒绝结论");
   const post = send.mock.calls.find(([, options]) => options?.method === "POST");
   expect(post[1].headers["Idempotency-Key"]).toBeTruthy();
@@ -135,7 +135,7 @@ test("uncertain network retry reuses the operation key", async () => {
   expect(attempts[0][1].headers["Idempotency-Key"]).toBe(
     attempts[1][1].headers["Idempotency-Key"],
   );
-  expect(wrapper.text()).toContain("预测编号：p-1");
+  expect(wrapper.text()).toContain("预测记录编号：p-1");
   wrapper.unmount();
 });
 test("async fallback links to task and risk queue", async () => {
@@ -195,7 +195,7 @@ test("explanation panel lists factors with directions", async () => {
     .trigger("click");
   await flushPromises();
   expect(wrapper.text()).toContain("lr-scaled-coefficient-v1");
-  expect(wrapper.text()).toContain("LD");
+  expect(wrapper.text()).toContain("删除行数");
   expect(wrapper.text()).toContain("降低风险");
   expect(wrapper.text()).toContain("解释不等于缺陷根因");
   expect(send.mock.calls.some(([path]) => path === "/predictions/p-1/explanation")).toBe(true);

@@ -170,6 +170,29 @@ def root_request(run, request=None):
     return result
 
 
+def effective_request(request, report):
+    """特征选择会缩小特征合同：报告里的 request 允许只在 features/forms 上不同。
+
+    选择器留下的 kept 必须是原请求特征的子集、且顺序不变；其它字段任何差异仍然算漂移。
+    """
+    selection = report.get("selection") or {}
+    kept = selection.get("kept")
+    algorithm = selection.get("algorithm")
+    if not kept or algorithm in (None, "none"):
+        return request
+    original = request.get("features") or []
+    forms = request.get("forms") or {}
+    if any(name not in original for name in kept):
+        return request
+    if any(name not in forms for name in kept):
+        return request
+    return {
+        **request,
+        "features": list(kept),
+        "forms": {name: forms[name] for name in kept},
+    }
+
+
 class ModelStopped(Exception):
     pass
 
@@ -471,8 +494,9 @@ class ModelService:
                 output["model_run_id"] != run.id
                 or output["attempt_id"] != token
                 or output["snapshot"] != run.snapshot_json
-                or report["request"] != task_request(task.payload)
-                or report["request"] != root_request(run, task_request(task.payload))
+                or report["request"] != effective_request(task_request(task.payload), report)
+                or report["request"]
+                != effective_request(root_request(run, task_request(task.payload)), report)
                 or report["provenance"] != run.snapshot_json["provenance"]
             ):
                 raise ModelError("MODEL_ARTIFACT_DRIFT", 409)
@@ -615,7 +639,10 @@ class ModelService:
             stage = "verifying_artifacts"
             check()
             report = assets.read_json(directory / "report.json", check, maximum=2 * 1024**2)
-            if report["request"] != request or report["provenance"] != frozen["provenance"]:
+            if (
+                report["request"] != effective_request(request, report)
+                or report["provenance"] != frozen["provenance"]
+            ):
                 raise ModelError("MODEL_ARTIFACT_DRIFT")
             records = {name: assets.file_digest(directory / name, check) for name in policy.FILES}
             output = assets.sealed(

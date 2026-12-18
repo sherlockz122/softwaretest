@@ -14,6 +14,7 @@ import {
   partitions,
 } from "../terms";
 import RequestError from "../components/RequestError.vue";
+import LoadingBlock from "../components/LoadingBlock.vue";
 const route = useRoute();
 const offset = ref(0);
 const hidden = ref(new Set());
@@ -157,17 +158,30 @@ async function download(partition) {
 <template>
   <section>
     <div class="section-heading">
-      <h1>数据集详情</h1>
-      <button
-        :disabled="data.loading.value"
-        @click="data.load(route.params.id)"
-      >
-        刷新详情
-      </button>
+      <div>
+        <p class="eyebrow">工作区 · 数据集</p>
+        <h1>数据集详情</h1>
+      </div>
+      <div class="heading-actions">
+        <button
+          v-if="data.data.value?.ready"
+          class="primary"
+          :disabled="downloading"
+          @click="download('all')"
+        >
+          导出总表（CSV）
+        </button>
+        <button
+          :disabled="data.loading.value"
+          @click="data.load(route.params.id)"
+        >
+          刷新详情
+        </button>
+      </div>
     </div>
     <RouterLink to="/datasets">返回数据集列表</RouterLink>
     <RequestError :error="data.error.value || downloadError" />
-    <p v-if="data.loading.value" role="status">正在读取…</p>
+    <LoadingBlock v-if="data.loading.value" text="正在读取…" />
     <template v-if="data.data.value">
       <h2>{{ data.data.value.name }}</h2>
       <dl>
@@ -187,8 +201,10 @@ async function download(partition) {
         </dd>
         <dt>创建时间</dt>
         <dd>{{ date(data.data.value.created_at) }}</dd>
-        <dt>数据来源编号</dt>
-        <dd class="break-anywhere">{{ shortId(data.data.value.asset_id) }}</dd>
+        <dt>数据来源指纹（用来核对来源）</dt>
+        <dd class="break-anywhere" :title="data.data.value.asset_id">
+          {{ shortId(data.data.value.asset_id) }}
+        </dd>
       </dl>
       <RouterLink :to="`/tasks/${data.data.value.task_id}`"
         >查看任务，可取消或重试</RouterLink
@@ -220,8 +236,8 @@ async function download(partition) {
             <thead>
               <tr>
                 <th>分区</th>
-                <th>正常提交</th>
-                <th>有缺陷提交</th>
+                <th class="num">正常提交</th>
+                <th class="num">有缺陷提交</th>
                 <th>下载</th>
               </tr>
             </thead>
@@ -231,8 +247,8 @@ async function download(partition) {
                 :key="partition"
               >
                 <td>{{ label(partitions, partition) }}</td>
-                <td>{{ count.clean }}</td>
-                <td>{{ count.buggy }}</td>
+                <td class="num">{{ count.clean }}</td>
+                <td class="num">{{ count.buggy }}</td>
                 <td>
                   <button :disabled="downloading" @click="download(partition)">
                     下载{{ label(partitions, partition) }}数据（CSV）
@@ -257,9 +273,9 @@ async function download(partition) {
               <thead>
                 <tr>
                   <th>分区</th>
-                  <th>行数</th>
-                  <th>正常</th>
-                  <th>有缺陷</th>
+                  <th class="num">行数</th>
+                  <th class="num">正常</th>
+                  <th class="num">有缺陷</th>
                   <th>时间范围（起点–终点事件）</th>
                 </tr>
               </thead>
@@ -269,9 +285,9 @@ async function download(partition) {
                   :key="partition"
                 >
                   <td>{{ label(partitions, partition) }}</td>
-                  <td>{{ value.rows }}</td>
-                  <td>{{ value.classes.clean }}</td>
-                  <td>{{ value.classes.buggy }}</td>
+                  <td class="num">{{ value.rows }}</td>
+                  <td class="num">{{ value.classes.clean }}</td>
+                  <td class="num">{{ value.classes.buggy }}</td>
                   <td>{{ value.first_event }}–{{ value.last_event }}</td>
                 </tr>
               </tbody>
@@ -351,8 +367,8 @@ async function download(partition) {
               <thead>
                 <tr>
                   <th>独立仓库</th>
-                  <th>正常提交</th>
-                  <th>有缺陷提交</th>
+                  <th class="num">正常提交</th>
+                  <th class="num">有缺陷提交</th>
                 </tr>
               </thead>
               <tbody>
@@ -362,8 +378,8 @@ async function download(partition) {
                   :key="repository"
                 >
                   <td>{{ repository }}</td>
-                  <td>{{ count.clean }}</td>
-                  <td>{{ count.buggy }}</td>
+                  <td class="num">{{ count.clean }}</td>
+                  <td class="num">{{ count.buggy }}</td>
                 </tr>
               </tbody>
             </table>

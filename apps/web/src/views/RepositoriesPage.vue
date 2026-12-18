@@ -5,6 +5,7 @@ import { client } from "../api";
 import { useLatest } from "../latest";
 import { date, operationKeys } from "../task-tools";
 import RequestError from "../components/RequestError.vue";
+import LoadingBlock from "../components/LoadingBlock.vue";
 const route = useRoute();
 const router = useRouter();
 const page = computed(() =>
@@ -59,7 +60,10 @@ async function create() {
 <template>
   <section>
     <div class="section-heading">
-      <h1>仓库目录</h1>
+      <div>
+        <p class="eyebrow">工作区 · 仓库目录</p>
+        <h1>仓库目录</h1>
+      </div>
       <button :disabled="list.loading.value" @click="list.load(page)">
         刷新仓库
       </button>
@@ -89,9 +93,9 @@ async function create() {
       账号（普通成员或管理员）。
     </p>
     <RequestError :error="failure" /><RequestError :error="list.error.value" />
-    <p v-if="list.loading.value" role="status">正在读取仓库…</p>
+    <LoadingBlock v-if="list.loading.value" text="正在读取仓库…" />
     <div v-if="list.data.value && !list.error.value">
-      <p v-if="!list.data.value.total">
+      <p v-if="!list.data.value.total" class="empty">
         还没有添加过仓库。在上面填入仓库地址就能开始。
       </p>
       <ul class="repository-list">

@@ -72,7 +72,7 @@ const data = computed(() => items.data.value);
 button.link {
   background: none;
   border: none;
-  color: #0b5fa5;
+  color: var(--primary);
   padding: 0;
   text-decoration: underline;
   cursor: pointer;

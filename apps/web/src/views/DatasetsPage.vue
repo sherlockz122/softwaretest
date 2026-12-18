@@ -6,6 +6,7 @@ import { useLatest } from "../latest";
 import { date, labels, operationKeys } from "../task-tools";
 import { datasetFeatureNames } from "../terms";
 import RequestError from "../components/RequestError.vue";
+import LoadingBlock from "../components/LoadingBlock.vue";
 const router = useRouter();
 const page = ref(1);
 const list = useLatest((p, signal) =>
@@ -283,7 +284,10 @@ async function submitImport() {
 <template>
   <section>
     <div class="section-heading">
-      <h1>研究数据集</h1>
+      <div>
+        <p class="eyebrow">工作区 · 数据集</p>
+        <h1>研究数据集</h1>
+      </div>
       <button :disabled="list.loading.value" @click="list.load(page)">
         刷新
       </button>
@@ -377,7 +381,7 @@ async function submitImport() {
             :value="asset.asset_id"
           >
             {{ asset.rows }} 条样本 ·
-            {{ asset.source_kind === "user_import" ? "导入" : "内置" }} · 编号
+            {{ asset.source_kind === "user_import" ? "导入" : "内置" }} · 指纹
             {{ asset.asset_id.slice(0, 8) }}
           </option>
         </select></label
@@ -532,12 +536,12 @@ async function submitImport() {
           {{ importing ? "正在导入…" : "导入为可用数据" }}
         </button>
         <p v-if="importDone">
-          导入成功：{{ importDone.rows }} 条样本 · 编号
+          导入成功：{{ importDone.rows }} 条样本 · 指纹
           {{ importDone.asset_id.slice(0, 8) }}，已在上方「用哪份公开数据」选中。
         </p>
       </form>
     </details>
-    <p v-if="list.loading.value" role="status">正在读取…</p>
+    <LoadingBlock v-if="list.loading.value" text="正在读取…" />
     <p v-if="list.data.value?.items.length" class="hint">
       窄屏下可左右滚动表格，查看全部列；键盘用户可聚焦表格后使用方向键。
     </p>
@@ -573,7 +577,7 @@ async function submitImport() {
         </tbody>
       </table>
     </div>
-    <p v-else-if="list.data.value">还没有生成过数据集。</p>
+    <p v-else-if="list.data.value" class="empty">还没有生成过数据集。</p>
     <div class="actions">
       <button :disabled="page <= 1 || list.loading.value" @click="page--">
         上一页</button

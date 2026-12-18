@@ -13,6 +13,7 @@ import {
   metrics,
 } from "../terms";
 import RequestError from "../components/RequestError.vue";
+import LoadingBlock from "../components/LoadingBlock.vue";
 import RiskPanel from "../components/RiskPanel.vue";
 const route = useRoute();
 const data = useLatest((id, signal) =>
@@ -82,7 +83,10 @@ async function download(kind) {
 <template>
   <section>
     <div class="section-heading">
-      <h1>模型训练结果</h1>
+      <div>
+        <p class="eyebrow">工作区 · 模型研究</p>
+        <h1>模型训练结果</h1>
+      </div>
       <button
         :disabled="data.loading.value"
         @click="data.load(route.params.id)"
@@ -92,9 +96,13 @@ async function download(kind) {
     </div>
     <RouterLink to="/models">返回模型列表</RouterLink>
     <RequestError :error="error || data.error.value" />
-    <p v-if="data.loading.value" role="status">正在读取…</p>
+    <LoadingBlock v-if="data.loading.value" text="正在读取…" />
     <template v-if="data.data.value">
-      <p class="task-id">编号：{{ shortId(data.data.value.id) }}</p>
+      <p class="task-id">
+        编号：{{
+          data.data.value.display_number || shortId(data.data.value.id)
+        }}
+      </p>
       <p>
         {{ modelNames[data.data.value.plugin] || data.data.value.plugin }} ·
         随机种子 {{ data.data.value.seed }} ·
@@ -229,7 +237,7 @@ pre {
   max-width: 100%;
   overflow: auto;
   padding: 12px;
-  background: #f4f7f9;
+  background: var(--surface-muted);
 }
 summary {
   overflow-wrap: anywhere;

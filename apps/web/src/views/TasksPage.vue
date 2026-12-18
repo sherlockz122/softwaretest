@@ -12,6 +12,7 @@ import {
   taskTitle,
 } from "../task-tools";
 import RequestError from "../components/RequestError.vue";
+import LoadingBlock from "../components/LoadingBlock.vue";
 const route = useRoute();
 const router = useRouter();
 const status = computed(() =>
@@ -82,7 +83,7 @@ async function create() {
   <section>
     <div class="section-heading">
       <div>
-        <p class="eyebrow">执行与恢复</p>
+        <p class="eyebrow">运行 · 任务中心</p>
         <h1>任务中心</h1>
       </div>
       <button :disabled="list.loading.value" @click="list.load(query)">
@@ -128,7 +129,7 @@ async function create() {
         </option>
       </select>
     </div>
-    <p v-if="list.loading.value" role="status">正在加载任务…</p>
+    <LoadingBlock v-if="list.loading.value" text="正在加载任务…" />
     <RequestError :error="list.error.value" />
     <div v-if="list.data.value && !list.error.value">
       <p v-if="!list.data.value.items.length" class="empty">
@@ -161,7 +162,7 @@ async function create() {
                   >{{ taskTitle(task) }}</RouterLink
                 ><small>{{ taskLine(task) }}</small
                 ><small class="task-id" :title="task.id"
-                  >编号 {{ shortId(task.id) }}</small
+                  >编号 {{ task.display_number || shortId(task.id) }}</small
                 >
               </td>
               <td>
