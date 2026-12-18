@@ -201,6 +201,7 @@ def test_idempotent_replay_returns_single_response(prediction_env):
         "base_ref": "main",
         "candidate_ref": "feature/x",
         "candidate_diff": None,
+        "allow_approximate": True,
     }
     scope = actor.id + ":prediction.candidate"
     with Session(connections.engine) as db, db.begin():
@@ -230,6 +231,7 @@ def test_same_key_different_payload_conflicts(prediction_env):
         "base_ref": "main",
         "candidate_ref": "feature/x",
         "candidate_diff": None,
+        "allow_approximate": True,
     }
     scope = actor.id + ":prediction.candidate"
     with Session(connections.engine) as db, db.begin():
