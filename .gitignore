@@ -57,3 +57,5 @@ probe/repos/
 
 # 大结果文件（项目根目录的 out/）
 out/*.csv
+.postman/
+postman/
